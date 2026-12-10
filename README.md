@@ -17,7 +17,7 @@ ATHENA is a ROS 2 Jazzy research simulation of a free-standing humanoid laborato
 | Anatomy | 1.704 m nominal extended height, 55.05 kg modeled mass, 62 links |
 | Driven axes | 2 neck, 12 arm, 30 hand, 12 leg |
 | End effectors | Two independent five-finger hands, one contact-gated right-palm carrier latch |
-| Locomotion | Floating pelvis, frictional soles, alternating foot targets, analytical leg IK, stance and touchdown checks |
+| Locomotion | Floating pelvis, frictional soles, stance-anchored foot targets, analytical leg IK, measured unloading and touchdown checks |
 | Sensing | Registered RGB-D, waist lidar, pelvis IMU, joint feedback, sole and palm contacts |
 | Planning | MoveIt 2 arm planning, inflated floor-plan A*, live scan obstacles, optional SLAM Toolbox mapping |
 | Target | Ubuntu 24.04 LTS, ROS 2 Jazzy, Gazebo Harmonic, Python 3.12, C++17 |
@@ -26,7 +26,7 @@ ATHENA is a ROS 2 Jazzy research simulation of a free-standing humanoid laborato
 
 The repository contains the industrial body meshes, physics model, laboratory, sensor bridges, controllers, gait and balance logic, manipulation planner, carrier latch, perception, navigation, handlers for seven mission families, keyboard, dashboard and RViz configuration. Mission status and joint state can be observed independently of the operator UI.
 
-**Requires runtime validation:** package build and loading on Noble, stable standing, forward and reverse displacement, turning with sole contact, end-effector tracking, pickup, placement and all autonomous routes. **Partially implemented:** balance recovery, single-carrier grasping, marked-object perception and navigation using simulator odometry. **Planned:** dynamic whole-body control, sensor-only localization, general dexterous manipulation and voice input. [Detailed capability matrix](docs/LIMITATIONS.md)
+**Runtime validation is pending** for the Noble build, standing and stepping under gravity, goal accuracy, arm tracking and end-to-end delivery. **Partial capabilities** include balance recovery, single-carrier grasping and marked-object perception. Navigation offers Gazebo reference odometry and an encoder/IMU/sole-contact estimator seeded at home. Dynamic whole-body control, global relocalization, general dexterous manipulation and voice input are **planned**. [Detailed capability matrix](docs/LIMITATIONS.md)
 
 ## Architecture
 
@@ -55,7 +55,7 @@ flowchart LR
 | `athena_simulation` | SDF laboratory, surveyed layout, ros_gz bridge and C++ physics plugin |
 | `athena_interfaces` | Command service and cancelable mission action |
 | `athena_moveit_config` | Planning groups, kinematics, OMPL and acceleration limits |
-| `athena_runtime` | Gait, body-mass estimation, perception, navigation, planning client, mission sequencing and operator nodes |
+| `athena_runtime` | Gait, support geometry, odometry, perception, navigation, arm planning, missions and operator nodes |
 | `athena_bringup` | Coordinated launch, mapping and RViz |
 | `athena_tests` | Target-side description, controller, behavior and live acceptance tests |
 
@@ -105,9 +105,10 @@ ros2 launch athena_bringup lab.launch.py
 ros2 launch athena_bringup lab.launch.py rviz:=true dashboard:=true
 ros2 launch athena_bringup lab.launch.py gui:=false
 ros2 launch athena_bringup lab.launch.py slam:=true rviz:=true
+ros2 launch athena_bringup lab.launch.py odometry:=feet slam:=true rviz:=true
 ~~~
 
-The default opens the laboratory in Gazebo. The second variant adds the operator console and RViz. Server-only mode still requires working Ogre2 sensor rendering. The SLAM variant adds mapping from the waist scan while the known-layout navigator continues using simulated odometry. For a running instance, use these tools in separate terminals.
+The default opens the laboratory in Gazebo. The second variant adds the operator console and RViz. Server-only mode still requires working Ogre2 sensor rendering. The SLAM variant adds scan mapping. The last variant uses contact-aided leg odometry for navigation and mapping. Start it from the supplied home spawn. Initial double support seeds the estimator. Slip can accumulate into position error. For a running instance, use these tools in separate terminals.
 
 ~~~bash
 ros2 run athena_runtime keyboard --ros-args -p use_sim_time:=true
@@ -142,7 +143,7 @@ athena stand
 | `athena reach right .28 -.20 .28` | Request a wrist position in pelvis coordinates with a fixed side-grasp orientation. Substitute `left` for the other wrist. An unreachable or colliding plan aborts. |
 | `athena hand left open` / `athena hand right fist` | Command all 15 joints on the selected hand. Styles are `open`, `fist`, `power`, `pinch`, `precision` and `release`. |
 | `athena hand right pinch` / `athena hand left precision` | Exercise thumb/index opposition and a three-finger posture. |
-| `athena grasp right` | Close the right hand and request attachment where the palm already touches the carrier. Times out on a miss. |
+| `athena grasp right` | From physical palm-to-carrier contact, close the thumb and fingers and request retention. Missing contact aborts the grasp. Loaded walking requires a verified lift. |
 | `athena hand right release` | Detach the carrier and open the hand. Position it at a supported destination first. |
 | `athena go pickup` | Walk to a named station. Choose `home`, `pickup`, `delivery`, `corridor` or `storage`. |
 | `athena pick` / `athena place` | Pick and hold the carrier, or place a held carrier at the nearest designated bench. Start `place` within wrist reach. |
@@ -185,7 +186,7 @@ Stream a velocity hint for a bounded interval during standing or walking. Stop t
 ros2 topic pub -r 8 /athena/cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.025}, angular: {z: 0.0}}"
 ~~~
 
-Send a destination in `odom` using a normalized orientation. A* replans around sensed scan hits. The robot finishes the final heading and returns to double support.
+Send a destination in `odom` using a normalized orientation. With `slam:=true` and an available map transform, `frame_id: map` selects map coordinates. The supervisor converts the goal at admission and replans around scan hits. On arrival the gait finishes the heading and returns to double support.
 
 ~~~bash
 ros2 topic pub --once /athena/goal geometry_msgs/msg/PoseStamped "{header: {frame_id: odom}, pose: {position: {x: 0.0, y: 2.2}, orientation: {w: 1.0}}}"
@@ -217,12 +218,17 @@ ros2 topic echo --once /joint_states
 ros2 topic echo --once /contacts/left_sole
 ros2 topic echo --once /imu
 ros2 run tf2_ros tf2_echo odom right_grasp
-ros2 topic echo /latch/engaged
+ros2 topic echo --once /latch/engaged
+ros2 topic echo --once /latch/carrier_contact
+ros2 topic echo --once /latch/wrist_to_carrier
+ros2 topic echo --once /athena/support_polygon
+ros2 topic echo --once /sim/reference/carrier
+ros2 topic echo --once /sim/reference/pelvis
 colcon test --packages-select athena_tests --event-handlers console_direct+
 colcon test-result --verbose
 ~~~
 
-The three graph commands inventory message types. Joint and contact echoes check feedback. The TF query checks the moving root-to-tool chain. The latch topic reports simulation-side attachment. Default package tests exercise contracts and gait/navigation logic on Ubuntu. Opt-in live commissioning requires a fresh lab in a separate terminal.
+The three graph commands inventory message types. Joint and contact echoes check feedback. The TF query checks the moving root-to-tool chain. The latch and contact topics distinguish retained geometry from palm contact. The wrist-relative pose publishes only while retained, so its echo waits for a grasp. RViz shows the support hull. Compare the two independent Gazebo reference topics to the robot's odometry and the visually reported placement. Default package tests exercise description, gait, support, payload transforms, odometry and navigation contracts on Ubuntu. Opt-in live commissioning requires a fresh lab in a separate terminal.
 
 ~~~bash
 ATHENA_LIVE=1 colcon test --packages-select athena_tests --event-handlers console_direct+
@@ -237,7 +243,7 @@ Start with two-foot standing, head motion and hand postures. Exercise a bounded 
 
 - **Waiting for standing.** Check `/clock`, `/imu`, `/odom`, `/joint_states` and the two sole contact streams. A stalled simulator clock or missing touch signal prevents arming.
 - **No arm motion.** Inspect `/move_action` and `/athena/status`. A standing-support interlock, collision, unsolved IK target or planning timeout can abort the stage.
-- **Carrier remains on the bench.** Check `/athena/carrier`, `/athena/worktop`, the right palm contacts and `/latch/engaged`. Lift depends on a physics-side acknowledgement.
+- **Carrier remains on the bench.** Check `/athena/carrier`, `/athena/worktop`, `/latch/carrier_contact` and `/latch/engaged`. Transport requires a carrier rise of at least 75 mm sustained for 150 ms. The simulation acceptance run independently measures the final resting position.
 - **Goal accepted but robot waits.** Inspect `/scan`, `/athena/path` and odometry. An inflated obstacle can occupy the goal or eliminate the route.
 - **Runtime graph.** Expect `/athena/command`, `/athena/mission`, six controller trajectory action servers and MoveIt's planning action. Mapping adds `/map` and the SLAM services. The interface contract lists topic types, frames and owners. [ROS interface inventory](docs/ROS_INTERFACES.md)
 

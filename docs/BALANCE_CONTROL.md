@@ -2,14 +2,16 @@
 
 The supervisor enters standing control after receiving fresh IMU, odometry, a complete finite joint vector and contact on both soles. It computes forward kinematics from the description and transforms every modeled link's inertial centre into the pelvis frame. The mass-weighted mean is published on `/athena/com`.
 
-The support estimate uses the measured foot locations, dimensions of the soles and roll/pitch gravity projection. Its output is a signed distance to an axis-aligned support envelope in metres. It approximates double support and ignores payload mass, sole rotation and pressure distribution. Treat this quantity as a posture indicator. It is unsuitable as a dynamic stability certificate.
+Forward kinematics places the four bottom corners of each sole collision box in space. IMU roll and pitch rotate them into a gravity-aligned plane. The controller computes the convex hull of the feet touching the named laboratory floor. Its margin is the smallest signed distance from the projected mass centre to a supporting edge, in metres. Positive values are inside the hull. Separate margins gate transfer onto each foot. During a verified attachment the mass estimate includes the 120 g carrier at its measured wrist-relative position.
+
+RViz can show the hull from `/athena/support_polygon` alongside `/athena/com`. Clearance compares the lowest modeled corner of each foot against the lower of the two feet. The polygon uses nominal sole geometry. Partial toe contact, sole deformation, pressure distribution and inertial forces can all reduce physical stability relative to this estimate.
 
 | Condition | Supervisor response |
 |---|---|
 | Fresh double support and positive onset margin above 12 mm | Permit a stationary operation or the first step |
 | Stationary operation with a missing sole, margin below 8 mm or tilt above 0.17 rad | Hold commanded joints and abort the operation |
 | IMU, odometry or joint feedback older than 350 ms after arming | Latch motion hold |
-| Both feet lose recent contact, stance foot is lost in swing, touchdown times out or tilt exceeds 0.43 rad | Latch motion hold |
+| Both feet lose floor contact, stance contact disappears, the swing foot fails its unloading check, touchdown times out or tilt exceeds 0.43 rad | Latch motion hold |
 | Attached carrier state becomes stale or disengages unexpectedly | Interrupt the mission and latch |
 | Operator reset with both feet, fresh state and tilt below 0.14 rad | Resume standing control |
 

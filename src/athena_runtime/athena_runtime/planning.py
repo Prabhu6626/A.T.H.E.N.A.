@@ -1,7 +1,8 @@
 """MoveIt plan-only client. The supervisor owns execution and all motion holds."""
 import math
 
-from geometry_msgs.msg import Pose
+import numpy as np
+from geometry_msgs.msg import Pose, Quaternion
 from moveit_msgs.action import MoveGroup
 from moveit_msgs.msg import (AttachedCollisionObject, BoundingVolume, CollisionObject,
                              Constraints, JointConstraint, OrientationConstraint, PositionConstraint)
@@ -14,15 +15,32 @@ def box(name, frame, dimensions, xyz):
     pose = Pose()
     pose.position.x, pose.position.y, pose.position.z = map(float,xyz)
     pose.orientation.w = 1.
-    return CollisionObject(id=name,header=Header(frame_id=frame),
+    return CollisionObject(id=name,header=Header(frame_id=frame),pose=Pose(orientation=Quaternion(w=1.)),
         primitives=[SolidPrimitive(type=SolidPrimitive.BOX,dimensions=list(map(float,dimensions)))],
         primitive_poses=[pose],operation=CollisionObject.ADD)
+
+
+def wrist_for_payload(target, grasp):
+    """Solve world_T_wrist = world_T_object * inverse(wrist_T_object)."""
+    a,b = target.orientation,grasp.orientation
+    av, bv = np.array((a.x,a.y,a.z)), -np.array((b.x,b.y,b.z))
+    v = a.w*bv + b.w*av + np.cross(av,bv)
+    w = a.w*b.w - np.dot(av,bv)
+    p = grasp.position
+    offset = np.array((p.x,p.y,p.z))
+    offset += 2*np.cross(v, np.cross(v,offset) + w*offset)
+    result = Pose()
+    result.orientation = Quaternion(x=float(v[0]),y=float(v[1]),z=float(v[2]),w=float(w))
+    p = target.position
+    result.position.x,result.position.y,result.position.z = map(float,np.array((p.x,p.y,p.z))-offset)
+    return result
 
 
 class Planner:
     def __init__(self,node,lab):
         self.client = ActionClient(node,MoveGroup,'/move_action')
         self.obstacles = [box(f'fixture_{i}','odom',b[3:],b[:3]) for i,b in enumerate(lab['boxes'])]
+        self.carrier_size = lab['carrier']['size']
         self.generation = 0
         self.result = None
         self.handle = None
@@ -34,7 +52,7 @@ class Planner:
         self.handle = None
         self.result = None
 
-    def start(self, group, held, xyz=None, targets=None):
+    def start(self, group, payload_pose, xyz=None, targets=None, orientation=None, frame='pelvis'):
         self.cancel()
         if not self.client.server_is_ready():
             raise ValueError('move_group unavailable')
@@ -53,22 +71,22 @@ class Planner:
                 tolerance_above=.014,tolerance_below=.014,weight=1.) for n,a in targets.items()]
         else:
             link = group.split('_')[0]+'_wrist_pitch_link'
-            target = box('target','pelvis',[.012]*3,xyz)
+            target = box('target',frame,[.012]*3,xyz)
             con.position_constraints = [PositionConstraint(header=target.header,link_name=link,weight=1.,
                 constraint_region=BoundingVolume(primitives=target.primitives,primitive_poses=target.primitive_poses))]
             orient = OrientationConstraint(header=target.header,link_name=link,weight=1.,
                 absolute_x_axis_tolerance=.19,absolute_y_axis_tolerance=.19,absolute_z_axis_tolerance=.19)
-            orient.orientation.x = -math.sqrt(.5)
-            orient.orientation.w = math.sqrt(.5)
+            orient.orientation = orientation or Quaternion(x=-math.sqrt(.5),w=math.sqrt(.5))
             con.orientation_constraints = [orient]
         req.goal_constraints = [con]
         goal.planning_options.plan_only = True
         scene = goal.planning_options.planning_scene_diff
         scene.is_diff = scene.robot_state.is_diff = True
         scene.world.collision_objects = self.obstacles
-        if held:
+        if payload_pose is not None:
             link = 'right_wrist_pitch_link'
-            payload = box('carrier',link,[.055,.10,.045],[.05,.0,-.045])
+            payload = box('carrier',link,self.carrier_size,[0.,0.,0.])
+            payload.primitive_poses = [payload_pose]
             scene.robot_state.attached_collision_objects = [AttachedCollisionObject(
                 link_name=link,object=payload,touch_links=[link]+[
                     'right_'+digit+'_'+part+'_link' for digit in ('thumb','index','middle','ring','little')

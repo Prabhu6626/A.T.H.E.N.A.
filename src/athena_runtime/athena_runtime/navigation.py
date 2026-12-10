@@ -73,4 +73,5 @@ class Navigator:
             return 0.,clip(err,-.094,.094) if abs(err)>.075 else 0.,abs(err)<=.075
         target = next((p for p in self.path if math.hypot(p[0]-x,p[1]-y)>.09),goal)
         err = angle(math.atan2(target[1]-y,target[0]-x)-yaw)
-        return (.043 if abs(err)<.30 else 0.), clip(.6*err,-.094,.094),False
+        speed = min(.043,max(.009,(dist-.05)*.45)) if abs(err)<.30 else 0.
+        return speed, clip(.6*err,-.094,.094),False

@@ -6,7 +6,9 @@
       <max_step_size>0.001</max_step_size>
       <real_time_factor>1</real_time_factor>
     </physics>
-    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics" />
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics">
+      <contacts><include_entity_names>true</include_entity_names></contacts>
+    </plugin>
     <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands" />
     <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster" />
     <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu" />
@@ -3915,6 +3917,14 @@
     </model>
     <model name="sample_carrier">
       <pose>.355 -.21 1.061 0 0 0</pose>
+      <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+        <odom_frame>sim_world</odom_frame>
+        <robot_base_frame>sample_carrier</robot_base_frame>
+        <dimensions>3</dimensions>
+        <odom_publish_frequency>20</odom_publish_frequency>
+        <odom_topic>/sim/reference/carrier</odom_topic>
+        <tf_topic>/sim/reference/carrier_tf</tf_topic>
+      </plugin>
       <link name="body">
         <inertial>
           <mass>0.12</mass>

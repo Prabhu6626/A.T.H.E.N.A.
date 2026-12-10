@@ -1,14 +1,15 @@
 """Single writer for operator, navigation and mission trajectories."""
+from copy import deepcopy
 import json
 import math
 import rclpy
-from geometry_msgs.msg import PointStamped, PoseStamped, Twist
+from geometry_msgs.msg import Point32, PointStamped, PolygonStamped, Pose, PoseStamped, Quaternion, Twist
 from nav_msgs.msg import Odometry, Path
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data as SENSOR
 from rclpy.task import Future
-from rclpy.time import Time
+from rclpy.duration import Duration
 from ros_gz_interfaces.msg import Contacts
 from sensor_msgs.msg import Imu, JointState, LaserScan
 from std_msgs.msg import Bool, String
@@ -19,10 +20,10 @@ from trajectory_msgs.msg import JointTrajectory
 from athena_interfaces.action import Mission
 from athena_interfaces.srv import Command
 from .balance import BodyMass
-from .common import attitude, clip, fingers, read_config, seconds, trajectory
+from .common import attitude, clip, fingers, floor_contact, read_config, seconds, trajectory
 from .gait import Gait
 from .navigation import Navigator
-from .planning import Planner
+from .planning import Planner, wrist_for_payload
 from .tasks import decode, ROUTES
 
 
@@ -31,6 +32,8 @@ class Supervisor(Node):
         super().__init__('athena_supervisor')
         self.inventory = read_config('athena_description','joints.json')
         lab = read_config('athena_simulation','lab.json')
+        self.drop_sites = lab['drop_sites']
+        self.payload_mass = lab['carrier']['mass']
         self.nav = Navigator(lab)
         self.planner = Planner(self,lab)
         self.mass = BodyMass()
@@ -43,12 +46,18 @@ class Supervisor(Node):
         self.status = self.create_publisher(String,'/athena/status',8)
         self.path = self.create_publisher(Path,'/athena/path',2)
         self.com = self.create_publisher(PointStamped,'/athena/com',2)
+        self.polygon = self.create_publisher(PolygonStamped,'/athena/support_polygon',2)
         self.target = self.create_publisher(PointStamped,'/athena/target',2)
         self.positions,self.seen,self.markers = {},{},{}
         self.roll = self.pitch = 0.
         self.pose = None
         self.stance_pose = None
         self.held = False
+        self.carrier_contact = False
+        self.grasp_pose = self.carrier_pose = None
+        self.source_height = self.lift_since = None
+        self.lift_proven = False
+        self.release_time = None
         self.carry_expected = False
         self.pending_markers = {}
         self.armed = False
@@ -71,11 +80,15 @@ class Supervisor(Node):
         self.settled_at = None
         self.margin = -1.
         self.sole_margins = [-1.,-1.]
+        self.clearances = [0.,0.]
         self.create_subscription(Imu,'/imu',self.imu,SENSOR)
         self.create_subscription(JointState,'/joint_states',self.joints,SENSOR)
         self.create_subscription(Odometry,'/odom',self.odom,SENSOR)
         self.create_subscription(LaserScan,'/scan',self.scan,SENSOR)
         self.create_subscription(Bool,'/latch/engaged',self.engaged,5)
+        self.create_subscription(Bool,'/latch/carrier_contact',self.touching,5)
+        self.create_subscription(PoseStamped,'/latch/wrist_to_carrier',self.payload,5)
+        self.create_subscription(PoseStamped,'/latch/carrier_pose',self.payload,5)
         for side in ('left','right'):
             self.create_subscription(Contacts,'/contacts/'+side+'_sole',
                 lambda m,k=side:self.contact(k,m),SENSOR)
@@ -128,7 +141,7 @@ class Supervisor(Node):
             self.seen.pop('joints',None)
 
     def contact(self,key,m):
-        if any(c.positions or c.depths for c in m.contacts):
+        if floor_contact(m):
             self.seen[key] = seconds(m.header.stamp)
 
     def marker(self,key,m):
@@ -154,6 +167,36 @@ class Supervisor(Node):
     def engaged(self,m):
         self.held = m.data
         self.seen['latch'] = self.now()
+        if not m.data:
+            self.lift_proven = False
+            self.lift_since = self.source_height = None
+
+    def touching(self,m):
+        self.carrier_contact = m.data
+        self.seen['palm_contact'] = self.now()
+
+    def payload(self,m):
+        p,q = m.pose.position,m.pose.orientation
+        if (not all(map(math.isfinite,(p.x,p.y,p.z))) or
+                not .999 < math.hypot(q.x,q.y,q.z,q.w) < 1.001):
+            return
+        stamp = seconds(m.header.stamp)
+        if m.header.frame_id=='right_wrist_pitch_link':
+            self.grasp_pose = m.pose
+            self.seen['grasp_pose'] = stamp
+        elif m.header.frame_id=='sim_world':
+            previous = self.seen.get('carrier_pose',-1.)
+            if stamp <= previous:
+                return
+            self.carrier_pose = m.pose
+            self.seen['carrier_pose'] = stamp
+            if self.held and self.source_height is not None and p.z-self.source_height >= .075:
+                if self.lift_since is None or stamp-previous > .20:
+                    self.lift_since = stamp
+                if stamp-self.lift_since >= .15:
+                    self.lift_proven = True
+            else:
+                self.lift_since = None
 
     def supports(self):
         return [self.fresh(k,.13) for k in ('left','right')]
@@ -230,15 +273,20 @@ class Supervisor(Node):
             self.until = self.now()+.40
 
     def goal(self,m):
-        if m.header.frame_id!='odom':
-            return
-        p = m.pose.position
-        goal = (p.x,p.y,attitude(m.pose.orientation)[2])
-        if all(map(math.isfinite,goal)) and abs(p.x)<5 and abs(p.y)<4.5:
-            try:
-                self.begin('goal',[('nav',goal)])
-            except ValueError as error:
-                self.detail = str(error)
+        try:
+            if m.header.frame_id=='map':
+                m = self.tf.transform(m,'odom')
+            if m.header.frame_id!='odom':
+                raise ValueError('expected a goal in map or odom')
+            p,q = m.pose.position,m.pose.orientation
+            if not .99 < math.hypot(q.x,q.y,q.z,q.w) < 1.01:
+                raise ValueError('goal requires a unit orientation quaternion')
+            goal = (p.x,p.y,attitude(q)[2])
+            if not all(map(math.isfinite,goal)) or abs(p.x)>=5 or abs(p.y)>=4.5:
+                raise ValueError('goal outside the surveyed laboratory')
+            self.begin('goal',[('nav',goal)])
+        except (ValueError,TransformException) as error:
+            self.detail = str(error)
 
     def command(self,req,res):
         q = req.text.strip().lower().rstrip('.')
@@ -301,6 +349,7 @@ class Supervisor(Node):
         self.planner.cancel()
         self.pending_plan = False
         self.stage_motion = (0.,0.)
+        self.stage_started = t
         if op=='nav':
             self.goal_pose = self.nav.stations[arg] if isinstance(arg,str) else arg
         elif op=='stride':
@@ -311,6 +360,11 @@ class Supervisor(Node):
             if arg[0]=='right' and self.held and arg[1] in ('open','release'):
                 raise ValueError('release latch before opening')
             self.send(arg[0]+'_hand',fingers(arg[1]),.75)
+        elif op=='close_carrier':
+            if self.held or not (self.carrier_contact and self.fresh('palm_contact',.2)):
+                raise ValueError('grasp requires fresh right palm contact with the carrier')
+            self.send('right_hand',fingers('power'),.75)
+            self.deadline = t+2.
         elif op=='joint':
             g,n,v = arg
             values = {j:self.positions[j] for j in self.inventory[g]}
@@ -329,32 +383,73 @@ class Supervisor(Node):
         elif op=='cartesian':
             self.plan(arg[0]+'_arm',xyz=arg[1])
         elif op=='drop_site':
-            if not self.held:
+            if not self.held or not self.fresh('grasp_pose',.25):
                 raise ValueError('place requires an engaged carrier')
-            yy = 2.2 if arg=='delivery' else min((0.,2.2),key=lambda y:abs(y-self.pose[1]))
-            self.drop = self.point((.355,yy-.38,1.061),'odom')
+            site = arg if arg in self.drop_sites else min(self.drop_sites,
+                key=lambda s:math.dist(self.pose[:2],self.nav.stations[s][:2]))
+            if math.dist(self.pose[:2],self.nav.stations[site][:2])>.24:
+                raise ValueError('place requires a stance at a designated bench')
+            self.drop = self.point(self.drop_sites[site],'odom')
+            self.drop_grasp = deepcopy(self.grasp_pose)
+        elif op=='touch':
+            self.touch_offsets = iter((-.031,-.023,-.015,-.009))
+            self.plan_touch()
         elif op=='reach':
-            dropping = arg in ('drop','above_drop','retreat')
-            a = self.local(self.drop if dropping else self.object)
-            # Optical observation lies on the near face. Palm normal points +X.
-            dx = {'approach':-.09,'touch':-.023,'lift':-.035,'above_drop':-.05,
-                  'drop':-.052,'retreat':-.13}[arg]
-            dz = {'lift':.14,'above_drop':.14,'retreat':.09}.get(arg,0.)
-            self.plan('right_arm',xyz=(a.x+dx,a.y+.044,a.z+dz))
+            if arg=='approach':
+                a = self.local(self.object)
+                self.plan('right_arm',xyz=(a.x-.09,a.y+.044,a.z))
+            else:
+                if arg=='lift':
+                    if not self.held or not self.fresh('grasp_pose',.25):
+                        raise ValueError('missing measured carrier pose for lift')
+                    measured = PoseStamped(pose=self.grasp_pose)
+                    measured.header.frame_id = 'right_wrist_pitch_link'
+                    desired = self.tf.transform(measured,'odom').pose
+                    desired.position.z += .14
+                    grasp = self.grasp_pose
+                else:
+                    desired = Pose(position=deepcopy(self.drop.point),orientation=Quaternion(w=1.))
+                    desired.position.z += {'above_drop':.14,'drop':.012,'retreat':.12}[arg]
+                    if arg=='retreat':
+                        desired.position.x -= .105
+                    grasp = self.drop_grasp
+                wrist = wrist_for_payload(desired,grasp)
+                p = wrist.position
+                self.plan('right_arm',xyz=(p.x,p.y,p.z),orientation=wrist.orientation,frame='odom')
         elif op=='latch':
             if not self.fresh('latch',.5):
                 raise ValueError('latch telemetry unavailable')
-            if not arg:
+            if arg:
+                if not (self.carrier_contact and self.fresh('palm_contact',.2)):
+                    raise ValueError('target contact lost before latching')
+            else:
                 self.carry_expected = False
+                self.release_time = t
+            self.latch.publish(Bool(data=arg))
             self.deadline = t+1.2
+        elif op=='verify_lift':
+            self.deadline = t+1.
+        elif op=='verify':
+            self.placement_start = self.placement_anchor = None
+            self.placement_last = -1.
         self.active = True
+
+    def plan_touch(self):
+        offset = next(self.touch_offsets,None)
+        if offset is None:
+            raise ValueError('right palm did not contact carrier within the approach window')
+        a = self.local(self.object)
+        self.plan('right_arm',xyz=(a.x+offset,a.y+.044,a.z))
 
     def plan(self,group,**kwargs):
         if 'xyz' in kwargs:
-            m = self.point(kwargs['xyz'],'pelvis')
+            m = self.point(kwargs['xyz'],kwargs.get('frame','pelvis'))
             m.header.stamp = self.get_clock().now().to_msg()
             self.target.publish(m)
-        self.planner.start(group,self.held,**kwargs)
+        if self.held and not self.fresh('grasp_pose',.25):
+            raise ValueError('missing measured wrist-to-carrier transform')
+        self.planner.start(group,self.grasp_pose if self.held else None,**kwargs)
+        self.plan_groups = ('left_arm','right_arm') if group=='both_arms' else (group,)
         self.pending_plan = True
 
     def check_stage(self,op,arg,t):
@@ -399,40 +494,95 @@ class Supervisor(Node):
                     return False
                 self.object = observed
                 return True
+            stamp = self.seen['carrier']
+            if stamp <= self.placement_last:
+                return False
+            previous,self.placement_last = self.placement_last,stamp
             a,b = observed.point,self.drop.point
-            return math.dist((a.x,a.y,a.z),(b.x,b.y,b.z))<.085 and not self.held
+            point = (a.x,a.y,a.z)
+            if (self.held or not self.fresh('latch',.25) or self.release_time is None or
+                    stamp <= max(self.release_time,self.stage_started) or not self.fresh('worktop',.4) or
+                    abs(stamp-self.seen['worktop'])>.15 or math.dist(point,(b.x,b.y,b.z))>=.085):
+                self.placement_start = None
+                return False
+            surface = self.markers['worktop'].point
+            if not (.005 < a.z-surface.z < .135 and math.hypot(a.x-surface.x,a.y-surface.y)<1.):
+                self.placement_start = None
+                return False
+            if (self.placement_start is None or stamp-previous>.25 or
+                    math.dist(point,self.placement_anchor)>.018):
+                self.placement_start,self.placement_anchor = stamp,point
+            return stamp-self.placement_start >= .30
+        if op=='touch' and self.carrier_contact and self.fresh('palm_contact',.15):
+            self.planner.cancel()
+            self.pending_plan = False
+            self.send('right_arm',[self.positions[n] for n in self.inventory['right_arm']],.08)
+            return True
+        if op=='close_carrier':
+            flexed = [max(self.positions['right_'+digit+'_'+part] for part in ('base','middle','tip'))
+                      for digit in ('thumb','index','middle','ring','little')]
+            return (t>=self.busy_until and self.carrier_contact and self.fresh('palm_contact',.15)
+                    and flexed[0]>.12 and sum(a>.18 for a in flexed[1:])>=2)
         if op=='latch':
-            self.latch.publish(Bool(data=arg))
-            if self.fresh('latch',.3) and self.held==arg:
-                self.carry_expected = arg
-                return True
-            return False
+            if self.seen.get('latch',-1.)<=self.stage_started or not self.fresh('latch',.25) or self.held!=arg:
+                return False
+            if arg:
+                if not all(self.fresh(k,.25) and self.seen[k]>=self.stage_started
+                           for k in ('carrier_pose','grasp_pose')):
+                    return False
+                self.source_height = self.carrier_pose.position.z
+                self.lift_since,self.lift_proven = None,False
+            self.carry_expected = arg
+            return True
+        if op=='verify_lift':
+            return self.held and self.fresh('carrier_pose',.25) and self.lift_proven
         if self.pending_plan:
             result = self.planner.result
             if result is None:
                 return False
-            if isinstance(result,str) or not result.points:
+            if isinstance(result,str):
                 raise ValueError(str(result))
             self.pending_plan = False
-            self.targets = dict(zip(result.joint_names,result.points[-1].positions))
-            self.busy_until = t+seconds(result.points[-1].time_from_start)
-            self.deadline = self.busy_until+3
-            for g in ('left_arm','right_arm'):
-                names = list(self.inventory[g])
-                if not set(names)<=set(result.joint_names):
-                    continue
-                indices = [result.joint_names.index(n) for n in names]
-                from copy import deepcopy
-                out = deepcopy(result)
-                out.joint_names = names
-                out.header.stamp = Time().to_msg()
-                for pt in out.points:
-                    for field in ('positions','velocities','accelerations','effort'):
-                        data = getattr(pt,field)
-                        if len(data):
-                            setattr(pt,field,[data[i] for i in indices])
-                self.outputs[g].publish(out)
-        return t>=self.busy_until and all(abs(self.positions[n]-v)<.09 for n,v in self.targets.items())
+            self.execute_trajectory(result,t)
+        done = t>=self.busy_until and all(abs(self.positions[n]-v)<.09 for n,v in self.targets.items())
+        if done and op=='touch':
+            self.plan_touch()
+            return False
+        return done
+
+    def execute_trajectory(self,result,t):
+        names = list(result.joint_names)
+        limits = {n:lim for g in self.plan_groups for n,lim in self.inventory[g].items()}
+        if len(names)!=len(limits) or set(names)!=set(limits) or not result.points:
+            raise ValueError('MoveIt trajectory does not cover the requested joints')
+        previous = -1.
+        for p in result.points:
+            stamp = seconds(p.time_from_start)
+            if stamp<0 or stamp<=previous or len(p.positions)!=len(names):
+                raise ValueError('invalid trajectory time or position vector')
+            if any(not limits[n][0]-.0001<=a<=limits[n][1]+.0001 for n,a in zip(names,p.positions)):
+                raise ValueError('planned joint outside limits')
+            for field in (p.velocities,p.accelerations,p.effort):
+                if len(field) and (len(field)!=len(names) or not all(map(math.isfinite,field))):
+                    raise ValueError('invalid trajectory derivatives')
+            previous = stamp
+        if any(abs(self.positions[n]-a)>.14 for n,a in zip(names,result.points[0].positions)):
+            raise ValueError('arm moved away from the planned start state')
+        self.targets = dict(zip(names,result.points[-1].positions))
+        self.busy_until = t+.10+previous
+        self.deadline = self.busy_until+3.
+        start = (self.get_clock().now()+Duration(seconds=.10)).to_msg()
+        for group in self.plan_groups:
+            out = deepcopy(result)
+            out.joint_names = list(self.inventory[group])
+            out.header.stamp = start
+            indices = [names.index(n) for n in out.joint_names]
+            for pt in out.points:
+                for field in ('positions','velocities','accelerations','effort'):
+                    data = getattr(pt,field)
+                    if len(data):
+                        setattr(pt,field,[data[i] for i in indices])
+            self.outputs[group].publish(out)
 
     def publish_path(self):
         msg = Path()
@@ -458,7 +608,8 @@ class Supervisor(Node):
         if self.armed and not self.fault:
             if not self.ready() or max(abs(self.roll),abs(self.pitch))>.43 or not any(contacts):
                 self.stop(True,'sensor loss, unsupported body or excessive tilt')
-            elif self.carry_expected and (not self.held or not self.fresh('latch',.5)):
+            elif self.carry_expected and (not self.held or not all(self.fresh(k,.4)
+                    for k in ('latch','grasp_pose','carrier_pose'))):
                 self.carry_expected = False
                 self.stop(True,'carrier attachment lost')
         if self.safe():
@@ -472,7 +623,9 @@ class Supervisor(Node):
             info = dict(posture=self.mode,fault=self.fault,task=self.task,stage=stage,
                         progress=self.index/len(self.steps) if self.steps else 0.,
                         destination=self.goal_pose,held=self.held,detail=self.detail,
-                        roll=self.roll,pitch=self.pitch,support=contacts,margin=self.margin)
+                        roll=self.roll,pitch=self.pitch,support=contacts,margin=self.margin,
+                        sole_clearance=self.clearances,steps=self.gait.completed_steps,
+                        carrier_contact=self.carrier_contact,lift_verified=self.lift_proven)
             self.status.publish(String(data=json.dumps(info)))
             if self.mission_handle and self.mission_handle.is_active and self.steps:
                 self.mission_handle.publish_feedback(Mission.Feedback(stage=stage,progress=info['progress']))
@@ -481,23 +634,23 @@ class Supervisor(Node):
         if self.mission_handle and self.mission_handle.is_cancel_requested:
             self.stop(reason='mission canceled')
         if t-self.last_status>=.12:
-            center,transforms = self.mass.center(self.positions)
+            load = None
+            if self.held and self.fresh('grasp_pose',.25):
+                p = self.grasp_pose.position
+                load = (self.payload_mass,(p.x,p.y,p.z))
+            center,transforms = self.mass.center(self.positions,load)
             msg = self.point(center,'pelvis')
             msg.header.stamp = self.get_clock().now().to_msg()
             self.com.publish(msg)
-            soles = [transforms[s+'_ankle_roll_link'][1] for s,on in zip(('left','right'),contacts) if on]
-            if soles:
-                feet = [transforms[s+'_ankle_roll_link'][1] for s in ('left','right')]
-                mid = (feet[0]+feet[1])/2
-                tx,ty,yaw = self.pose
-                self.stance_pose = (tx+math.cos(yaw)*mid[0]-math.sin(yaw)*mid[1],
-                                    ty+math.sin(yaw)*mid[0]+math.cos(yaw)*mid[1],yaw)
-                h = center[2]-min(p[2] for p in soles)+.08
-                x,y = center[0]+h*math.sin(self.pitch),center[1]-h*math.sin(self.roll)
-                self.sole_margins = [min(x-(p[0]-.09),p[0]+.178-x,
-                                         y-(p[1]-.066),p[1]+.066-y) for p in feet]
-                self.margin = min(x-min(p[0]-.09 for p in soles),max(p[0]+.178 for p in soles)-x,
-                                  y-min(p[1]-.066 for p in soles),max(p[1]+.066 for p in soles)-y)
+            support = self.mass.support(center,transforms,contacts,self.roll,self.pitch)
+            self.margin,self.sole_margins,self.clearances = support.margin,support.sole_margins,support.clearances
+            outline = PolygonStamped(header=msg.header)
+            outline.polygon.points = [Point32(x=float(x),y=float(y),z=float(z)) for x,y,z in support.polygon]
+            self.polygon.publish(outline)
+            mid = support.ankle_midpoint
+            tx,ty,yaw = self.pose
+            self.stance_pose = (tx+math.cos(yaw)*mid[0]-math.sin(yaw)*mid[1],
+                                ty+math.sin(yaw)*mid[0]+math.cos(yaw)*mid[1],yaw)
         v,w = self.velocity if t<self.until else (0.,0.)
         if self.steps:
             op,arg = self.steps[self.index]
@@ -527,10 +680,10 @@ class Supervisor(Node):
         if (v or w) and not self.gait.active:
             if self.margin < .012 or max(abs(self.roll),abs(self.pitch))>.16:
                 raise ValueError('insufficient standing margin for first step')
-            if self.held and not self.fresh('latch',.4):
-                raise ValueError('carrier state unavailable')
+            if self.held and (not self.fresh('latch',.4) or not self.lift_proven):
+                raise ValueError('walking with a carrier requires a measured lift')
         try:
-            q = self.gait.update(dt,v,w,contacts,self.roll,self.pitch,self.sole_margins)
+            q = self.gait.update(dt,v,w,contacts,self.roll,self.pitch,self.sole_margins,self.clearances)
         except ValueError as error:
             self.stop(True,str(error))
             return

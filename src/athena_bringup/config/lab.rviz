@@ -46,5 +46,10 @@ Visualization Manager:
       Name: Centre of mass
       Enabled: true
       Topic: {Value: /athena/com, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
+    - Class: rviz_default_plugins/Polygon
+      Name: Supporting soles
+      Enabled: true
+      Color: "72; 209; 220"
+      Topic: {Value: /athena/support_polygon, Reliability Policy: Reliable}
   Views:
     Current: {Class: rviz_default_plugins/Orbit, Distance: 3.4, Pitch: 0.24, Yaw: 0.78, Focal Point: {X: -0.5, Y: 0, Z: 0.85}}

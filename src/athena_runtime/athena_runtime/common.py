@@ -28,6 +28,13 @@ def seconds(stamp):
     return stamp.sec + 1e-9 * stamp.nanosec
 
 
+def floor_contact(msg):
+    floor = 'epoxy_floor::body::slab_col'
+    return any((c.positions or c.depths) and
+               (c.collision1.name.endswith(floor) or c.collision2.name.endswith(floor))
+               for c in msg.contacts)
+
+
 def trajectory(names, positions, duration):
     nanos = round(duration * 1e9)
     point = JointTrajectoryPoint(positions=[float(v) for v in positions],

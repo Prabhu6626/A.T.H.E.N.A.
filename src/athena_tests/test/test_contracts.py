@@ -1,14 +1,20 @@
 """Target-side cross-package contracts, including actual Xacro expansion."""
 import collections
+import math
 import subprocess
 import xml.etree.ElementTree as ET
 
 import pytest
+import numpy as np
 import xacro
 import yaml
+from geometry_msgs.msg import Pose
+from athena_runtime.balance import BodyMass, convex_hull, edge_clearance
 from athena_runtime.common import read_config, resource
 from athena_runtime.gait import Gait
 from athena_runtime.navigation import Navigator
+from athena_runtime.odometry import PlantedFeet
+from athena_runtime.planning import wrist_for_payload
 from athena_runtime.tasks import decode
 
 
@@ -65,17 +71,112 @@ def test_harmonic_resolves_contact_collisions(tmp_path):
     assert count==4
 
 
+def step_sample(gait):
+    contacts,clearance = [True,True],[0.,0.]
+    if .34 < gait.phase < .73:
+        i = 0 if gait.swing==1 else 1
+        contacts[i],clearance[i] = False,.024
+    return contacts,clearance
+
+
 def test_contact_gated_stop_and_limits():
     gait = Gait()
     inv = read_config('athena_description','joints.json')['legs']
     for i in range(450):
-        q = gait.update(.025,.038 if i<90 else 0.,.05 if i<90 else 0.,[True,True],0.,0.,[.03,.03])
+        contacts,clearance = step_sample(gait)
+        q = gait.update(.025,.038 if i<90 else 0.,.05 if i<90 else 0.,contacts,0.,0.,[.03,.03],clearance)
         assert all(lo<=v<=hi for v,(lo,hi,*_) in zip(q,inv.values()))
     assert not gait.active
-    gait.update(.025,.03,0,[True,True],0,0,[.03,.03])
+    assert gait.completed_steps>=2
+    gait.update(.025,.03,0,[True,True],0,0,[.03,.03],[0.,0.])
     with pytest.raises(ValueError,match='stance foot'):
         for _ in range(30):
-            gait.update(.025,.03,0,[False,False],0,0,[.03,.03])
+            gait.update(.025,.03,0,[False,False],0,0,[.03,.03],[0.,0.])
+
+
+@pytest.mark.parametrize('speed,turn',[(.038,0.),(-.038,0.),(0.,.084),(.035,-.08)])
+def test_successive_footprints_from_joint_fk(speed,turn):
+    model,gait = BodyMass(),Gait()
+    inv = read_config('athena_description','joints.json')
+    joints = {n:0. for group in inv.values() for n in group}
+    theta = turn*gait.period
+    dx = speed/turn*math.sin(theta) if turn else speed*gait.period
+    dy = speed/turn*(1-math.cos(theta)) if turn else 0.
+    for count in range(4):
+        side = gait.swing
+        for _ in range(100):
+            contacts,clearance = step_sample(gait)
+            q = gait.update(.025,speed,turn,contacts,0,0,[.03,.03],clearance)
+            if gait.completed_steps > count:
+                break
+        assert gait.completed_steps==count+1
+        joints.update(zip(inv['legs'],q))
+        _,transforms = model.center(joints)
+        swing,stance = ('left','right') if side==1 else ('right','left')
+        r,p = transforms[stance+'_ankle_roll_link']
+        s,t = transforms[swing+'_ankle_roll_link']
+        actual = r.T@(t-p)
+        expected = (dx-side*.103*math.sin(theta),dy+side*.103*(1+math.cos(theta)),0.)
+        assert actual == pytest.approx(expected,abs=1e-5)
+        relative = r.T@s
+        assert math.atan2(relative[1,0],relative[0,0])==pytest.approx(theta,abs=1e-6)
+
+
+@pytest.mark.parametrize('fault,reason',[
+    ('stuck','unload'),('low','unload'),('transfer','mass transfer'),('landing','touchdown')])
+def test_step_rejects_missing_physical_evidence(fault,reason):
+    gait = Gait()
+    with pytest.raises(ValueError,match=reason):
+        for _ in range(140):
+            contacts,clearance = step_sample(gait)
+            if fault=='stuck':
+                contacts = [True,True]
+            if fault=='low':
+                clearance = [0.,0.]
+            if fault=='landing' and gait.phase>.60:
+                contacts[0] = False
+            gait.update(.025,.03,0.,contacts,0.,0.,[-.01,-.01] if fault=='transfer' else [.03,.03],clearance)
+
+
+def test_rotated_support_and_payload_transform():
+    strip = convex_hull([(-.12,-.1),(-.1,-.12),(.12,.1),(.1,.12)])
+    assert edge_clearance((0.,0.),strip)==pytest.approx(.02/math.sqrt(2))
+    assert edge_clearance((-.1,.1),strip)<0
+    assert edge_clearance((0.,0.),[])<0
+    grasp,goal = Pose(),Pose()
+    grasp.position.x,grasp.position.y,grasp.position.z = .05,.01,-.04
+    grasp.orientation.x = grasp.orientation.w = math.sqrt(.5)
+    goal.position.x,goal.position.y,goal.position.z = .355,-.38,1.072
+    goal.orientation.w = 1.
+    wrist = wrist_for_payload(goal,grasp)
+    assert (wrist.position.x,wrist.position.y,wrist.position.z)==pytest.approx((.305,-.34,1.082))
+    assert wrist.orientation.x==pytest.approx(-math.sqrt(.5))
+
+
+def test_carrier_model_matches_moveit_geometry():
+    world = ET.parse(resource('athena_simulation','worlds/laboratory.sdf'))
+    carrier = world.find(".//model[@name='sample_carrier']")
+    cfg = read_config('athena_simulation','lab.json')['carrier']
+    assert np.fromstring(carrier.findtext('link/collision/geometry/box/size'),sep=' ')==pytest.approx(cfg['size'])
+    assert float(carrier.findtext('link/inertial/mass'))==pytest.approx(cfg['mass'])
+    assert carrier.findtext('plugin/odom_topic')=='/sim/reference/carrier'
+
+
+def test_support_exchange_and_loss_in_foot_odometry():
+    odom = PlantedFeet((-.72,0.))
+    offsets = np.array([[0.,.103,-.86],[0.,-.103,-.86]])
+    assert odom.update(offsets,[True,False]) is None
+    assert odom.update(offsets,[True,True])==pytest.approx((-.72,0.,.86))
+    offsets[0] += (.09,0.,.025)
+    offsets[1,0] -= .04
+    assert odom.update(offsets,[False,True])==pytest.approx((-.68,0.,.86))
+    offsets[0,2] -= .025
+    assert odom.update(offsets,[True,True])==pytest.approx((-.68,0.,.86))
+    offsets[0,0] -= .03
+    assert odom.update(offsets,[True,False])==pytest.approx((-.65,0.,.86))
+    assert odom.update(offsets,[False,False]) is None
+    assert odom.update(offsets,[True,False]) is None
+    assert odom.update(offsets,[True,True])==pytest.approx((-.65,0.,.86))
 
 
 def test_dispatch_boundaries():

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Reworked foot targets around the planted sole and added clearance and support-hull measurements for straight, backward and turning steps.
+- Added encoder/IMU/contact odometry, a shared odom-to-pelvis publisher, optional map-frame goals and independent commissioning references.
+- Added measured carrier contact, retention, lift and visual settling checks. Placement and planning use the measured wrist-to-carrier transform.
+- Extended the Ubuntu regression and live acceptance sources to measure gait direction, support exchange and the physical delivery outcome. Target execution is pending.
+
 ## 0.1.0 · Initial simulation source
 
 - Established A.T.H.E.N.A., Autonomous Technological Humanoid for Exploration, Navigation and Assistance.

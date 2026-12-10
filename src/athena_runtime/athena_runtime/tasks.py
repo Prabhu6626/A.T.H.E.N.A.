@@ -5,8 +5,8 @@ from .common import fingers
 
 
 PICK = [('head',[-.53,1.05]),('hand',('right','open')),('observe',None),
-        ('reach','approach'),('reach','touch'),('hand',('right','power')),
-        ('latch',True),('reach','lift'),('carry',None)]
+        ('reach','approach'),('touch',None),('close_carrier',None),
+        ('latch',True),('reach','lift'),('verify_lift',None),('carry',None)]
 PLACE = [('reach','above_drop'),('reach','drop'),('latch',False),
          ('hand',('right','open')),('reach','retreat'),('rest','right'),
          ('head',[-.53,1.05]),('verify',None)]
@@ -41,7 +41,7 @@ def decode(text, inventory, positions):
         fingers(args[1])
         return ([('latch',False)] if args==['right','release'] else [])+[('hand',tuple(args))]
     if op=='grasp' and args==['right']:
-        return [('hand',('right','power')),('latch',True)]
+        return [('close_carrier',None),('latch',True)]
     if op=='arm' and len(args)==2 and args[0] in ('left','right','both') and args[1] in ('home','ready'):
         return [('rest' if args[1]=='home' else 'ready',args[0])]
     if op=='reach' and len(args)==4 and args[0] in ('left','right'):

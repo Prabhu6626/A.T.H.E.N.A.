@@ -35,6 +35,8 @@ def generate_launch_description():
         return yaml.safe_load((move/name).read_text())
     args = [DeclareLaunchArgument(n,default_value=v) for n,v in
             [('gui','true'),('rviz','false'),('dashboard','false'),('slam','false')]]
+    args.append(DeclareLaunchArgument('odometry',default_value='gazebo',choices=['gazebo','feet'],
+                                      description='Source of the odom to pelvis transform'))
     gazebo = IncludeLaunchDescription(PythonLaunchDescriptionSource(
         str(share('ros_gz_sim')/'launch/gz_sim.launch.py')),
         launch_arguments={'gz_args':[PythonExpression(["'-r ' if '",LaunchConfiguration('gui'),
@@ -66,6 +68,7 @@ def generate_launch_description():
         gazebo,node('robot_state_publisher','robot_state_publisher',parameters=[robot]),
         node('ros_gz_bridge','parameter_bridge',parameters=[{'config_file':str(sim/'config/bridge.yaml')}]),
         spawn,plan,node('athena_runtime','detector'),
+        node('athena_runtime','odometry',parameters=[{'source':LaunchConfiguration('odometry')}]),
         node('rviz2','rviz2',arguments=['-d',str(config/'lab.rviz')],condition=IfCondition(LaunchConfiguration('rviz'))),
         node('athena_runtime','dashboard',condition=IfCondition(LaunchConfiguration('dashboard'))),
         IncludeLaunchDescription(PythonLaunchDescriptionSource(str(share('slam_toolbox')/'launch/online_async_launch.py')),

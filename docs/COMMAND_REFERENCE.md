@@ -38,9 +38,10 @@ ros2 launch athena_bringup lab.launch.py
 ros2 launch athena_bringup lab.launch.py rviz:=true dashboard:=true
 ros2 launch athena_bringup lab.launch.py gui:=false
 ros2 launch athena_bringup lab.launch.py slam:=true rviz:=true
+ros2 launch athena_bringup lab.launch.py odometry:=feet slam:=true rviz:=true
 ~~~
 
-The default opens the laboratory in Gazebo. The second variant adds the operator console and RViz. Server-only mode still requires working Ogre2 sensor rendering. The SLAM variant adds mapping from the waist scan while the known-layout navigator continues using simulated odometry. For a running instance, use these tools in separate terminals.
+The default opens the laboratory in Gazebo. The second variant adds the operator console and RViz. Server-only mode still requires working Ogre2 sensor rendering. The SLAM variant adds scan mapping. The last variant uses contact-aided leg odometry for navigation and mapping. Start it from the supplied home spawn. Initial double support seeds the estimator. Slip can accumulate into position error. For a running instance, use these tools in separate terminals.
 
 ~~~bash
 ros2 run athena_runtime keyboard --ros-args -p use_sim_time:=true
@@ -75,7 +76,7 @@ athena stand
 | `athena reach right .28 -.20 .28` | Request a wrist position in pelvis coordinates with a fixed side-grasp orientation. Substitute `left` for the other wrist. An unreachable or colliding plan aborts. |
 | `athena hand left open` / `athena hand right fist` | Command all 15 joints on the selected hand. Styles are `open`, `fist`, `power`, `pinch`, `precision` and `release`. |
 | `athena hand right pinch` / `athena hand left precision` | Exercise thumb/index opposition and a three-finger posture. |
-| `athena grasp right` | Close the right hand and request attachment where the palm already touches the carrier. Times out on a miss. |
+| `athena grasp right` | From physical palm-to-carrier contact, close the thumb and fingers and request retention. Missing contact aborts the grasp. Loaded walking requires a verified lift. |
 | `athena hand right release` | Detach the carrier and open the hand. Position it at a supported destination first. |
 | `athena go pickup` | Walk to a named station. Choose `home`, `pickup`, `delivery`, `corridor` or `storage`. |
 | `athena pick` / `athena place` | Pick and hold the carrier, or place a held carrier at the nearest designated bench. Start `place` within wrist reach. |
@@ -118,7 +119,7 @@ Stream a velocity hint for a bounded interval during standing or walking. Stop t
 ros2 topic pub -r 8 /athena/cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.025}, angular: {z: 0.0}}"
 ~~~
 
-Send a destination in `odom` using a normalized orientation. A* replans around sensed scan hits. The robot finishes the final heading and returns to double support.
+Send a destination in `odom` using a normalized orientation. With `slam:=true` and an available map transform, `frame_id: map` selects map coordinates. The supervisor converts the goal at admission and replans around scan hits. On arrival the gait finishes the heading and returns to double support.
 
 ~~~bash
 ros2 topic pub --once /athena/goal geometry_msgs/msg/PoseStamped "{header: {frame_id: odom}, pose: {position: {x: 0.0, y: 2.2}, orientation: {w: 1.0}}}"
@@ -150,12 +151,17 @@ ros2 topic echo --once /joint_states
 ros2 topic echo --once /contacts/left_sole
 ros2 topic echo --once /imu
 ros2 run tf2_ros tf2_echo odom right_grasp
-ros2 topic echo /latch/engaged
+ros2 topic echo --once /latch/engaged
+ros2 topic echo --once /latch/carrier_contact
+ros2 topic echo --once /latch/wrist_to_carrier
+ros2 topic echo --once /athena/support_polygon
+ros2 topic echo --once /sim/reference/carrier
+ros2 topic echo --once /sim/reference/pelvis
 colcon test --packages-select athena_tests --event-handlers console_direct+
 colcon test-result --verbose
 ~~~
 
-The three graph commands inventory message types. Joint and contact echoes check feedback. The TF query checks the moving root-to-tool chain. The latch topic reports simulation-side attachment. Default package tests exercise contracts and gait/navigation logic on Ubuntu. Opt-in live commissioning requires a fresh lab in a separate terminal.
+The three graph commands inventory message types. Joint and contact echoes check feedback. The TF query checks the moving root-to-tool chain. The latch and contact topics distinguish retained geometry from palm contact. The wrist-relative pose publishes only while retained, so its echo waits for a grasp. RViz shows the support hull. Compare the two independent Gazebo reference topics to the robot's odometry and the visually reported placement. Default package tests exercise description, gait, support, payload transforms, odometry and navigation contracts on Ubuntu. Opt-in live commissioning requires a fresh lab in a separate terminal.
 
 ~~~bash
 ATHENA_LIVE=1 colcon test --packages-select athena_tests --event-handlers console_direct+

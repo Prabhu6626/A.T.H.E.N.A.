@@ -4,8 +4,8 @@ The mission action runs one request at a time. Feedback reports the current stag
 
 | Task | Stages and completion evidence |
 |---|---|
-| `pick` | Navigate to pickup, scan the worktop, approach the detected carrier, close, confirm attachment, lift and assume carry posture |
-| `place` | From a bench stance with a held carrier, lower at the nearest designated station, detach, open, retreat, reacquire the carrier at the target |
+| `pick` | Navigate to pickup, scan the worktop, search for carrier contact, close, confirm retention, measure a sustained lift and assume carry posture |
+| `place` | From a bench stance with a held carrier, lower the carrier upright at the nearest site, detach, open, retreat and observe it settling over the target worktop |
 | `pickup` | Pick and reposition the carrier on the pickup bench |
 | `deliver` | Pick at metrology, walk with fixed arms to assembly, place and verify |
 | `assist` | Deliver and then return home |

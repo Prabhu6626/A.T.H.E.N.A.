@@ -31,7 +31,9 @@ def main():
         status.set(f"{d['posture'].upper()}   {d['fault'] or d['detail']}\n"
                    f"{d['task']}   {d['stage']}   {d['progress']:.0%}\n"
                    f"Destination {d['destination']}   Carrier engaged {d['held']}\n"
-                   f"Roll {d['roll']:.3f}   Pitch {d['pitch']:.3f} rad   Feet {d['support']}")
+                   f"Roll {d['roll']:.3f}   Pitch {d['pitch']:.3f} rad   Feet {d['support']}\n"
+                   f"Support margin {1000*d['margin']:.0f} mm   Steps {d['steps']}   "
+                   f"Lift verified {d['lift_verified']}")
     last_joint = [0.]
     def refresh_joints(m):
         t = node.get_clock().now().nanoseconds/1e9
