@@ -1,0 +1,4 @@
+<robot name="athena" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="body.xacro"/>
+  <xacro:include filename="simulation.xacro"/>
+</robot>

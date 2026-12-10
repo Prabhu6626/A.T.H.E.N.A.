@@ -1,0 +1,7 @@
+string task
+---
+bool completed
+string detail
+---
+string stage
+float32 progress

@@ -1,0 +1,54 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    use_sim_time: true
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    head_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    left_arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    left_hand_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    legs_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    right_arm_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+    right_hand_controller:
+      type: joint_trajectory_controller/JointTrajectoryController
+head_controller:
+  ros__parameters:
+    joints: [neck_yaw, neck_pitch]
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    allow_partial_joints_goal: false
+left_arm_controller:
+  ros__parameters:
+    joints: [left_shoulder_pitch, left_shoulder_roll, left_shoulder_yaw, left_elbow_pitch, left_wrist_roll, left_wrist_pitch]
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    allow_partial_joints_goal: false
+left_hand_controller:
+  ros__parameters:
+    joints: [left_thumb_base, left_thumb_middle, left_thumb_tip, left_index_base, left_index_middle, left_index_tip, left_middle_base, left_middle_middle, left_middle_tip, left_ring_base, left_ring_middle, left_ring_tip, left_little_base, left_little_middle, left_little_tip]
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    allow_partial_joints_goal: false
+legs_controller:
+  ros__parameters:
+    joints: [left_hip_yaw, left_hip_roll, left_hip_pitch, left_knee_pitch, left_ankle_pitch, left_ankle_roll, right_hip_yaw, right_hip_roll, right_hip_pitch, right_knee_pitch, right_ankle_pitch, right_ankle_roll]
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    allow_partial_joints_goal: false
+right_arm_controller:
+  ros__parameters:
+    joints: [right_shoulder_pitch, right_shoulder_roll, right_shoulder_yaw, right_elbow_pitch, right_wrist_roll, right_wrist_pitch]
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    allow_partial_joints_goal: false
+right_hand_controller:
+  ros__parameters:
+    joints: [right_thumb_base, right_thumb_middle, right_thumb_tip, right_index_base, right_index_middle, right_index_tip, right_middle_base, right_middle_middle, right_middle_tip, right_ring_base, right_ring_middle, right_ring_tip, right_little_base, right_little_middle, right_little_tip]
+    command_interfaces: [position]
+    state_interfaces: [position, velocity]
+    allow_partial_joints_goal: false

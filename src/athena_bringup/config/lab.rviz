@@ -1,0 +1,50 @@
+Panels:
+  - {Class: rviz_common/Displays, Name: Displays}
+Visualization Manager:
+  Global Options: {Fixed Frame: odom, Background Color: "33; 40; 49", Frame Rate: 30}
+  Displays:
+    - Class: rviz_imu_plugin/Imu
+      Name: Pelvis IMU
+      Enabled: false
+      Topic: {Value: /imu, Reliability Policy: Best Effort}
+    - {Class: rviz_default_plugins/Grid, Name: Floor, Enabled: true, Cell Size: 0.5}
+    - Class: rviz_default_plugins/RobotModel
+      Name: ATHENA
+      Enabled: true
+      Description Source: Topic
+      Description Topic: {Value: /robot_description, Durability Policy: Transient Local, Reliability Policy: Reliable}
+    - {Class: rviz_default_plugins/TF, Name: Frames, Enabled: false}
+    - Class: rviz_default_plugins/LaserScan
+      Name: Lidar
+      Enabled: true
+      Topic: {Value: /scan, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
+    - Class: rviz_default_plugins/Image
+      Name: RGB
+      Enabled: false
+      Topic: {Value: /vision/image, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
+    - Class: rviz_default_plugins/Image
+      Name: Depth
+      Enabled: false
+      Topic: {Value: /vision/depth_image, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
+    - Class: rviz_default_plugins/Map
+      Name: SLAM
+      Enabled: false
+      Topic: {Value: /map, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
+    - Class: rviz_default_plugins/Path
+      Name: Footstep route
+      Enabled: true
+      Topic: {Value: /athena/path, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
+    - Class: rviz_default_plugins/PointStamped
+      Name: Detected carrier
+      Enabled: true
+      Topic: {Value: /athena/carrier, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
+    - Class: rviz_default_plugins/PointStamped
+      Name: Wrist target
+      Enabled: true
+      Topic: {Value: /athena/target, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
+    - Class: rviz_default_plugins/PointStamped
+      Name: Centre of mass
+      Enabled: true
+      Topic: {Value: /athena/com, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
+  Views:
+    Current: {Class: rviz_default_plugins/Orbit, Distance: 3.4, Pitch: 0.24, Yaw: 0.78, Focal Point: {X: -0.5, Y: 0, Z: 0.85}}

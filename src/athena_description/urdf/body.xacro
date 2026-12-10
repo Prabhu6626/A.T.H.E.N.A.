@@ -1,0 +1,539 @@
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+<link name="pelvis">
+  <visual name="scanner_cover"><origin xyz="0.108 0 0.028"/><geometry><mesh filename="package://athena_description/meshes/scan_window.dae" scale="1 1 1"/></geometry></visual>
+  <inertial><origin xyz="0 0 0.023"/><mass value="6"/><inertia ixx="0.044900000" iyy="0.026500000" izz="0.054500000" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/pelvis.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 0.023"/><geometry><box size="0.19 0.27 0.13"/></geometry></collision>
+</link>
+<link name="torso">
+  <visual name="battery_access"><origin xyz="-0.088 0 0.153"/><geometry><mesh filename="package://athena_description/meshes/battery_cassette.dae" scale="1 1 1"/></geometry></visual>
+  <visual name="lumbar_spindle"><origin xyz="0 0 0.035" rpy="1.5707963 0 0"/><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="1.65 1.85 1.65"/></geometry></visual>
+  <visual name="shoulder_crossmember"><origin xyz="0 0 0.395"/><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="0.84 4.7 0.84"/></geometry></visual>
+  <inertial><origin xyz="0 0 0.257"/><mass value="13"/><inertia ixx="0.251333333" iyy="0.190477083" izz="0.161010417" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/thorax.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 0.257"/><geometry><box size="0.215 0.32 0.36"/></geometry></collision>
+</link>
+<link name="neck_yaw_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.58"/><inertia ixx="0.000690248" iyy="0.000690248" izz="0.000698417" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 0"/><geometry><box size="0.085 0.085 0.084"/></geometry></collision>
+</link>
+<link name="neck_pitch_link">
+  <inertial><origin xyz="0 0 0.096"/><mass value="2.65"/><inertia ixx="0.012764167" iyy="0.014354167" izz="0.014354167" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/head.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 0.096"/><geometry><box size="0.19 0.17 0.17"/></geometry></collision>
+</link>
+<link name="camera_optical"/>
+<link name="scan_frame"/>
+<link name="left_shoulder_pitch_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.65"/><inertia ixx="0.000609375" iyy="0.000609375" izz="0.000609375" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="1 1 1"/></geometry></visual>
+
+</link>
+<link name="left_shoulder_roll_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.42"/><inertia ixx="0.000252000" iyy="0.000252000" izz="0.000252000" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="0.79 0.79 0.79"/></geometry></visual>
+
+</link>
+<link name="left_shoulder_yaw_link">
+  <inertial><origin xyz="0 0 -0.133"/><mass value="1.72"/><inertia ixx="0.007823133" iyy="0.007896663" izz="0.002096250" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/upper_arm.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.133"/><geometry><box size="0.087 0.084 0.218"/></geometry></collision>
+</link>
+<link name="left_elbow_pitch_link">
+  <inertial><origin xyz="0 0 -0.113"/><mass value="1.18"/><inertia ixx="0.004224892" iyy="0.004299133" izz="0.001122278" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/forearm.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.113"/><geometry><box size="0.078 0.073 0.194"/></geometry></collision>
+</link>
+<link name="left_wrist_roll_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.23"/><inertia ixx="0.000088320" iyy="0.000088320" izz="0.000088320" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="0.6 0.6 0.6"/></geometry></visual>
+
+</link>
+<link name="left_wrist_pitch_link">
+  <inertial><origin xyz="0 0 -0.043"/><mass value="0.39"/><inertia ixx="0.000492245" iyy="0.000348725" izz="0.000326105" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/palm.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.043"/><geometry><box size="0.053 0.085 0.089"/></geometry></collision>
+</link>
+<link name="left_grasp"/>
+<link name="left_thumb_base_link">
+  <inertial><origin xyz="0 0 -0.01445"/><mass value="0.018"/><inertia ixx="0.000001425" iyy="0.000001425" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.85"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01445"/><geometry><box size="0.016 0.016 0.02635"/></geometry></collision>
+</link>
+<link name="left_thumb_middle_link">
+  <inertial><origin xyz="0 0 -0.01445"/><mass value="0.018"/><inertia ixx="0.000001425" iyy="0.000001425" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.85"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01445"/><geometry><box size="0.016 0.016 0.02635"/></geometry></collision>
+</link>
+<link name="left_thumb_tip_link">
+  <inertial><origin xyz="0 0 -0.01445"/><mass value="0.018"/><inertia ixx="0.000001425" iyy="0.000001425" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.85"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01445"/><geometry><box size="0.016 0.016 0.02635"/></geometry></collision>
+</link>
+<link name="left_index_base_link">
+  <inertial><origin xyz="0 0 -0.017"/><mass value="0.018"/><inertia ixx="0.000001825" iyy="0.000001825" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.017"/><geometry><box size="0.016 0.016 0.031"/></geometry></collision>
+</link>
+<link name="left_index_middle_link">
+  <inertial><origin xyz="0 0 -0.017"/><mass value="0.018"/><inertia ixx="0.000001825" iyy="0.000001825" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.017"/><geometry><box size="0.016 0.016 0.031"/></geometry></collision>
+</link>
+<link name="left_index_tip_link">
+  <inertial><origin xyz="0 0 -0.017"/><mass value="0.018"/><inertia ixx="0.000001825" iyy="0.000001825" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.017"/><geometry><box size="0.016 0.016 0.031"/></geometry></collision>
+</link>
+<link name="left_middle_base_link">
+  <inertial><origin xyz="0 0 -0.01836"/><mass value="0.018"/><inertia ixx="0.000002065" iyy="0.000002065" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1.08"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01836"/><geometry><box size="0.016 0.016 0.03348"/></geometry></collision>
+</link>
+<link name="left_middle_middle_link">
+  <inertial><origin xyz="0 0 -0.01836"/><mass value="0.018"/><inertia ixx="0.000002065" iyy="0.000002065" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1.08"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01836"/><geometry><box size="0.016 0.016 0.03348"/></geometry></collision>
+</link>
+<link name="left_middle_tip_link">
+  <inertial><origin xyz="0 0 -0.01836"/><mass value="0.018"/><inertia ixx="0.000002065" iyy="0.000002065" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1.08"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01836"/><geometry><box size="0.016 0.016 0.03348"/></geometry></collision>
+</link>
+<link name="left_ring_base_link">
+  <inertial><origin xyz="0 0 -0.01666"/><mass value="0.018"/><inertia ixx="0.000001768" iyy="0.000001768" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.98"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01666"/><geometry><box size="0.016 0.016 0.03038"/></geometry></collision>
+</link>
+<link name="left_ring_middle_link">
+  <inertial><origin xyz="0 0 -0.01666"/><mass value="0.018"/><inertia ixx="0.000001768" iyy="0.000001768" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.98"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01666"/><geometry><box size="0.016 0.016 0.03038"/></geometry></collision>
+</link>
+<link name="left_ring_tip_link">
+  <inertial><origin xyz="0 0 -0.01666"/><mass value="0.018"/><inertia ixx="0.000001768" iyy="0.000001768" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.98"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01666"/><geometry><box size="0.016 0.016 0.03038"/></geometry></collision>
+</link>
+<link name="left_little_base_link">
+  <inertial><origin xyz="0 0 -0.01377"/><mass value="0.018"/><inertia ixx="0.000001330" iyy="0.000001330" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.81"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01377"/><geometry><box size="0.016 0.016 0.02511"/></geometry></collision>
+</link>
+<link name="left_little_middle_link">
+  <inertial><origin xyz="0 0 -0.01377"/><mass value="0.018"/><inertia ixx="0.000001330" iyy="0.000001330" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.81"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01377"/><geometry><box size="0.016 0.016 0.02511"/></geometry></collision>
+</link>
+<link name="left_little_tip_link">
+  <inertial><origin xyz="0 0 -0.01377"/><mass value="0.018"/><inertia ixx="0.000001330" iyy="0.000001330" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.81"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01377"/><geometry><box size="0.016 0.016 0.02511"/></geometry></collision>
+</link>
+<link name="left_hip_yaw_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.95"/><inertia ixx="0.001078646" iyy="0.001078646" izz="0.001143958" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="1.1 1.1 1.1"/></geometry></visual>
+
+</link>
+<link name="left_hip_roll_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.7"/><inertia ixx="0.000747133" iyy="0.000747133" izz="0.000784467" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="1 1 1"/></geometry></visual>
+
+</link>
+<link name="left_hip_pitch_link">
+  <inertial><origin xyz="0 0 -0.19"/><mass value="4.7"/><inertia ixx="0.048292500" iyy="0.049476900" izz="0.012464400" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/thigh.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.19"/><geometry><box size="0.132 0.12 0.33"/></geometry></collision>
+</link>
+<link name="left_knee_pitch_link">
+  <inertial><origin xyz="0 0 -0.19"/><mass value="3.45"/><inertia ixx="0.034241538" iyy="0.034418350" izz="0.006042388" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/shank.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.19"/><geometry><box size="0.104 0.101 0.33"/></geometry></collision>
+</link>
+<link name="left_ankle_pitch_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.59"/><inertia ixx="0.000516889" iyy="0.000516889" izz="0.000524018" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="0.83 0.83 0.83"/></geometry></visual>
+
+</link>
+<link name="left_ankle_roll_link">
+  <inertial><origin xyz="0.044 0 -0.048"/><mass value="1.16"/><inertia ixx="0.002105883" iyy="0.007338933" izz="0.008652923" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/foot.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0.044 0 -0.048"/><geometry><box size="0.268 0.133 0.064"/></geometry></collision>
+</link>
+<link name="right_shoulder_pitch_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.65"/><inertia ixx="0.000609375" iyy="0.000609375" izz="0.000609375" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="1 1 1"/></geometry></visual>
+
+</link>
+<link name="right_shoulder_roll_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.42"/><inertia ixx="0.000252000" iyy="0.000252000" izz="0.000252000" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="0.79 0.79 0.79"/></geometry></visual>
+
+</link>
+<link name="right_shoulder_yaw_link">
+  <inertial><origin xyz="0 0 -0.133"/><mass value="1.72"/><inertia ixx="0.007823133" iyy="0.007896663" izz="0.002096250" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/upper_arm.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.133"/><geometry><box size="0.087 0.084 0.218"/></geometry></collision>
+</link>
+<link name="right_elbow_pitch_link">
+  <inertial><origin xyz="0 0 -0.113"/><mass value="1.18"/><inertia ixx="0.004224892" iyy="0.004299133" izz="0.001122278" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/forearm.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.113"/><geometry><box size="0.078 0.073 0.194"/></geometry></collision>
+</link>
+<link name="right_wrist_roll_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.23"/><inertia ixx="0.000088320" iyy="0.000088320" izz="0.000088320" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="0.6 0.6 0.6"/></geometry></visual>
+
+</link>
+<link name="right_wrist_pitch_link">
+  <inertial><origin xyz="0 0 -0.043"/><mass value="0.39"/><inertia ixx="0.000492245" iyy="0.000348725" izz="0.000326105" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/palm.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.043"/><geometry><box size="0.053 0.085 0.089"/></geometry></collision>
+</link>
+<link name="right_grasp"/>
+<link name="right_thumb_base_link">
+  <inertial><origin xyz="0 0 -0.01445"/><mass value="0.018"/><inertia ixx="0.000001425" iyy="0.000001425" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.85"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01445"/><geometry><box size="0.016 0.016 0.02635"/></geometry></collision>
+</link>
+<link name="right_thumb_middle_link">
+  <inertial><origin xyz="0 0 -0.01445"/><mass value="0.018"/><inertia ixx="0.000001425" iyy="0.000001425" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.85"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01445"/><geometry><box size="0.016 0.016 0.02635"/></geometry></collision>
+</link>
+<link name="right_thumb_tip_link">
+  <inertial><origin xyz="0 0 -0.01445"/><mass value="0.018"/><inertia ixx="0.000001425" iyy="0.000001425" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.85"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01445"/><geometry><box size="0.016 0.016 0.02635"/></geometry></collision>
+</link>
+<link name="right_index_base_link">
+  <inertial><origin xyz="0 0 -0.017"/><mass value="0.018"/><inertia ixx="0.000001825" iyy="0.000001825" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.017"/><geometry><box size="0.016 0.016 0.031"/></geometry></collision>
+</link>
+<link name="right_index_middle_link">
+  <inertial><origin xyz="0 0 -0.017"/><mass value="0.018"/><inertia ixx="0.000001825" iyy="0.000001825" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.017"/><geometry><box size="0.016 0.016 0.031"/></geometry></collision>
+</link>
+<link name="right_index_tip_link">
+  <inertial><origin xyz="0 0 -0.017"/><mass value="0.018"/><inertia ixx="0.000001825" iyy="0.000001825" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.017"/><geometry><box size="0.016 0.016 0.031"/></geometry></collision>
+</link>
+<link name="right_middle_base_link">
+  <inertial><origin xyz="0 0 -0.01836"/><mass value="0.018"/><inertia ixx="0.000002065" iyy="0.000002065" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1.08"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01836"/><geometry><box size="0.016 0.016 0.03348"/></geometry></collision>
+</link>
+<link name="right_middle_middle_link">
+  <inertial><origin xyz="0 0 -0.01836"/><mass value="0.018"/><inertia ixx="0.000002065" iyy="0.000002065" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1.08"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01836"/><geometry><box size="0.016 0.016 0.03348"/></geometry></collision>
+</link>
+<link name="right_middle_tip_link">
+  <inertial><origin xyz="0 0 -0.01836"/><mass value="0.018"/><inertia ixx="0.000002065" iyy="0.000002065" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 1.08"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01836"/><geometry><box size="0.016 0.016 0.03348"/></geometry></collision>
+</link>
+<link name="right_ring_base_link">
+  <inertial><origin xyz="0 0 -0.01666"/><mass value="0.018"/><inertia ixx="0.000001768" iyy="0.000001768" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.98"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01666"/><geometry><box size="0.016 0.016 0.03038"/></geometry></collision>
+</link>
+<link name="right_ring_middle_link">
+  <inertial><origin xyz="0 0 -0.01666"/><mass value="0.018"/><inertia ixx="0.000001768" iyy="0.000001768" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.98"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01666"/><geometry><box size="0.016 0.016 0.03038"/></geometry></collision>
+</link>
+<link name="right_ring_tip_link">
+  <inertial><origin xyz="0 0 -0.01666"/><mass value="0.018"/><inertia ixx="0.000001768" iyy="0.000001768" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.98"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01666"/><geometry><box size="0.016 0.016 0.03038"/></geometry></collision>
+</link>
+<link name="right_little_base_link">
+  <inertial><origin xyz="0 0 -0.01377"/><mass value="0.018"/><inertia ixx="0.000001330" iyy="0.000001330" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.81"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01377"/><geometry><box size="0.016 0.016 0.02511"/></geometry></collision>
+</link>
+<link name="right_little_middle_link">
+  <inertial><origin xyz="0 0 -0.01377"/><mass value="0.018"/><inertia ixx="0.000001330" iyy="0.000001330" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.81"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01377"/><geometry><box size="0.016 0.016 0.02511"/></geometry></collision>
+</link>
+<link name="right_little_tip_link">
+  <inertial><origin xyz="0 0 -0.01377"/><mass value="0.018"/><inertia ixx="0.000001330" iyy="0.000001330" izz="0.000000768" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/digit.dae" scale="1 1 0.81"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.01377"/><geometry><box size="0.016 0.016 0.02511"/></geometry></collision>
+</link>
+<link name="right_hip_yaw_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.95"/><inertia ixx="0.001078646" iyy="0.001078646" izz="0.001143958" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="1.1 1.1 1.1"/></geometry></visual>
+
+</link>
+<link name="right_hip_roll_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.7"/><inertia ixx="0.000747133" iyy="0.000747133" izz="0.000784467" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="1 1 1"/></geometry></visual>
+
+</link>
+<link name="right_hip_pitch_link">
+  <inertial><origin xyz="0 0 -0.19"/><mass value="4.7"/><inertia ixx="0.048292500" iyy="0.049476900" izz="0.012464400" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/thigh.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.19"/><geometry><box size="0.132 0.12 0.33"/></geometry></collision>
+</link>
+<link name="right_knee_pitch_link">
+  <inertial><origin xyz="0 0 -0.19"/><mass value="3.45"/><inertia ixx="0.034241538" iyy="0.034418350" izz="0.006042388" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/shank.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0 0 -0.19"/><geometry><box size="0.104 0.101 0.33"/></geometry></collision>
+</link>
+<link name="right_ankle_pitch_link">
+  <inertial><origin xyz="0 0 0"/><mass value="0.59"/><inertia ixx="0.000516889" iyy="0.000516889" izz="0.000524018" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/drive.dae" scale="0.83 0.83 0.83"/></geometry></visual>
+
+</link>
+<link name="right_ankle_roll_link">
+  <inertial><origin xyz="0.044 0 -0.048"/><mass value="1.16"/><inertia ixx="0.002105883" iyy="0.007338933" izz="0.008652923" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><mesh filename="package://athena_description/meshes/foot.dae" scale="1 1 1"/></geometry></visual>
+  <collision><origin xyz="0.044 0 -0.048"/><geometry><box size="0.268 0.133 0.064"/></geometry></collision>
+</link>
+<joint name="spine" type="fixed">
+  <parent link="pelvis"/><child link="torso"/><origin xyz="0 0 0.10" rpy="0 0 0"/>
+</joint>
+<joint name="neck_yaw" type="revolute">
+  <parent link="torso"/><child link="neck_yaw_link"/><origin xyz="0 0 0.479" rpy="0 0 0"/>
+  <axis xyz="0 0 1"/><limit lower="-1.35" upper="1.35" effort="15" velocity="2"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="neck_pitch" type="revolute">
+  <parent link="neck_yaw_link"/><child link="neck_pitch_link"/><origin xyz="0 0 0.047" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="-0.63" upper="1.29" effort="16" velocity="1.7"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="camera_optical_mount" type="fixed">
+  <parent link="neck_pitch_link"/><child link="camera_optical"/><origin xyz="0.125 0 0.098" rpy="-1.5707963 0 -1.5707963"/>
+</joint>
+<joint name="scan_frame_mount" type="fixed">
+  <parent link="pelvis"/><child link="scan_frame"/><origin xyz="0.135 0 0.028" rpy="0 0 0"/>
+</joint>
+<joint name="left_shoulder_pitch" type="revolute">
+  <parent link="torso"/><child link="left_shoulder_pitch_link"/><origin xyz="0 0.225 0.398" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="-2.6" upper="1.8" effort="60" velocity="2"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="left_shoulder_roll" type="revolute">
+  <parent link="left_shoulder_pitch_link"/><child link="left_shoulder_roll_link"/><origin xyz="0 0.012 0" rpy="0 0 0"/>
+  <axis xyz="1 0 0"/><limit lower="-0.4" upper="2.5" effort="50" velocity="2"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="left_shoulder_yaw" type="revolute">
+  <parent link="left_shoulder_roll_link"/><child link="left_shoulder_yaw_link"/><origin xyz="0 0 -0.012" rpy="0 0 0"/>
+  <axis xyz="0 0 1"/><limit lower="-2.3" upper="2.3" effort="38" velocity="2"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="left_elbow_pitch" type="revolute">
+  <parent link="left_shoulder_yaw_link"/><child link="left_elbow_pitch_link"/><origin xyz="0 0 -0.27" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="-2.48" upper="0.06" effort="43" velocity="2.5"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="left_wrist_roll" type="revolute">
+  <parent link="left_elbow_pitch_link"/><child link="left_wrist_roll_link"/><origin xyz="0 0 -0.235" rpy="0 0 0"/>
+  <axis xyz="0 0 1"/><limit lower="-2.8" upper="2.8" effort="10" velocity="3"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="left_wrist_pitch" type="revolute">
+  <parent link="left_wrist_roll_link"/><child link="left_wrist_pitch_link"/><origin xyz="0 0 -0.015" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="-1.4" upper="1.4" effort="12" velocity="2.5"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="left_grasp_mount" type="fixed">
+  <parent link="left_wrist_pitch_link"/><child link="left_grasp"/><origin xyz="0.044 0 -0.081" rpy="0 0 0"/>
+</joint>
+<joint name="left_thumb_base" type="revolute">
+  <parent link="left_wrist_pitch_link"/><child link="left_thumb_base_link"/><origin xyz="0.015 0.049 -0.035" rpy="0.49 -0.55 0"/>
+  <axis xyz="-1 0 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_thumb_middle" type="revolute">
+  <parent link="left_thumb_base_link"/><child link="left_thumb_middle_link"/><origin xyz="0 0 -0.0289" rpy="0 0 0"/>
+  <axis xyz="-1 0 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_thumb_tip" type="revolute">
+  <parent link="left_thumb_middle_link"/><child link="left_thumb_tip_link"/><origin xyz="0 0 -0.0289" rpy="0 0 0"/>
+  <axis xyz="-1 0 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_index_base" type="revolute">
+  <parent link="left_wrist_pitch_link"/><child link="left_index_base_link"/><origin xyz="0 0.032 -0.088" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_index_middle" type="revolute">
+  <parent link="left_index_base_link"/><child link="left_index_middle_link"/><origin xyz="0 0 -0.034" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_index_tip" type="revolute">
+  <parent link="left_index_middle_link"/><child link="left_index_tip_link"/><origin xyz="0 0 -0.034" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_middle_base" type="revolute">
+  <parent link="left_wrist_pitch_link"/><child link="left_middle_base_link"/><origin xyz="0 0.011 -0.088" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_middle_middle" type="revolute">
+  <parent link="left_middle_base_link"/><child link="left_middle_middle_link"/><origin xyz="0 0 -0.03672" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_middle_tip" type="revolute">
+  <parent link="left_middle_middle_link"/><child link="left_middle_tip_link"/><origin xyz="0 0 -0.03672" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_ring_base" type="revolute">
+  <parent link="left_wrist_pitch_link"/><child link="left_ring_base_link"/><origin xyz="0 -0.01 -0.088" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_ring_middle" type="revolute">
+  <parent link="left_ring_base_link"/><child link="left_ring_middle_link"/><origin xyz="0 0 -0.03332" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_ring_tip" type="revolute">
+  <parent link="left_ring_middle_link"/><child link="left_ring_tip_link"/><origin xyz="0 0 -0.03332" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_little_base" type="revolute">
+  <parent link="left_wrist_pitch_link"/><child link="left_little_base_link"/><origin xyz="0 -0.031 -0.088" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_little_middle" type="revolute">
+  <parent link="left_little_base_link"/><child link="left_little_middle_link"/><origin xyz="0 0 -0.02754" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_little_tip" type="revolute">
+  <parent link="left_little_middle_link"/><child link="left_little_tip_link"/><origin xyz="0 0 -0.02754" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="left_hip_yaw" type="revolute">
+  <parent link="pelvis"/><child link="left_hip_yaw_link"/><origin xyz="0 0.103 0" rpy="0 0 0"/>
+  <axis xyz="0 0 1"/><limit lower="-0.65" upper="0.65" effort="115" velocity="2"/><dynamics damping="2" friction="0.01"/>
+</joint>
+<joint name="left_hip_roll" type="revolute">
+  <parent link="left_hip_yaw_link"/><child link="left_hip_roll_link"/><origin xyz="0 0 0" rpy="0 0 0"/>
+  <axis xyz="1 0 0"/><limit lower="-0.54" upper="0.54" effort="145" velocity="2"/><dynamics damping="2" friction="0.01"/>
+</joint>
+<joint name="left_hip_pitch" type="revolute">
+  <parent link="left_hip_roll_link"/><child link="left_hip_pitch_link"/><origin xyz="0 0 0" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="-1.52" upper="1" effort="175" velocity="2.5"/><dynamics damping="2" friction="0.01"/>
+</joint>
+<joint name="left_knee_pitch" type="revolute">
+  <parent link="left_hip_pitch_link"/><child link="left_knee_pitch_link"/><origin xyz="0 0 -0.4" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="0" upper="2.18" effort="175" velocity="2.8"/><dynamics damping="2" friction="0.01"/>
+</joint>
+<joint name="left_ankle_pitch" type="revolute">
+  <parent link="left_knee_pitch_link"/><child link="left_ankle_pitch_link"/><origin xyz="0 0 -0.4" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="-0.9" upper="0.72" effort="105" velocity="2.2"/><dynamics damping="2" friction="0.01"/>
+</joint>
+<joint name="left_ankle_roll" type="revolute">
+  <parent link="left_ankle_pitch_link"/><child link="left_ankle_roll_link"/><origin xyz="0 0 0" rpy="0 0 0"/>
+  <axis xyz="1 0 0"/><limit lower="-0.46" upper="0.46" effort="85" velocity="2"/><dynamics damping="2" friction="0.01"/>
+</joint>
+<joint name="right_shoulder_pitch" type="revolute">
+  <parent link="torso"/><child link="right_shoulder_pitch_link"/><origin xyz="0 -0.225 0.398" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="-2.6" upper="1.8" effort="60" velocity="2"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="right_shoulder_roll" type="revolute">
+  <parent link="right_shoulder_pitch_link"/><child link="right_shoulder_roll_link"/><origin xyz="0 -0.012 0" rpy="0 0 0"/>
+  <axis xyz="1 0 0"/><limit lower="-2.5" upper="0.4" effort="50" velocity="2"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="right_shoulder_yaw" type="revolute">
+  <parent link="right_shoulder_roll_link"/><child link="right_shoulder_yaw_link"/><origin xyz="0 0 -0.012" rpy="0 0 0"/>
+  <axis xyz="0 0 1"/><limit lower="-2.3" upper="2.3" effort="38" velocity="2"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="right_elbow_pitch" type="revolute">
+  <parent link="right_shoulder_yaw_link"/><child link="right_elbow_pitch_link"/><origin xyz="0 0 -0.27" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="-2.48" upper="0.06" effort="43" velocity="2.5"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="right_wrist_roll" type="revolute">
+  <parent link="right_elbow_pitch_link"/><child link="right_wrist_roll_link"/><origin xyz="0 0 -0.235" rpy="0 0 0"/>
+  <axis xyz="0 0 1"/><limit lower="-2.8" upper="2.8" effort="10" velocity="3"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="right_wrist_pitch" type="revolute">
+  <parent link="right_wrist_roll_link"/><child link="right_wrist_pitch_link"/><origin xyz="0 0 -0.015" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="-1.4" upper="1.4" effort="12" velocity="2.5"/><dynamics damping="0.3" friction="0.01"/>
+</joint>
+<joint name="right_grasp_mount" type="fixed">
+  <parent link="right_wrist_pitch_link"/><child link="right_grasp"/><origin xyz="0.044 0 -0.081" rpy="0 0 0"/>
+</joint>
+<joint name="right_thumb_base" type="revolute">
+  <parent link="right_wrist_pitch_link"/><child link="right_thumb_base_link"/><origin xyz="0.015 -0.049 -0.035" rpy="-0.49 -0.55 0"/>
+  <axis xyz="1 0 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_thumb_middle" type="revolute">
+  <parent link="right_thumb_base_link"/><child link="right_thumb_middle_link"/><origin xyz="0 0 -0.0289" rpy="0 0 0"/>
+  <axis xyz="1 0 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_thumb_tip" type="revolute">
+  <parent link="right_thumb_middle_link"/><child link="right_thumb_tip_link"/><origin xyz="0 0 -0.0289" rpy="0 0 0"/>
+  <axis xyz="1 0 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_index_base" type="revolute">
+  <parent link="right_wrist_pitch_link"/><child link="right_index_base_link"/><origin xyz="0 -0.032 -0.088" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_index_middle" type="revolute">
+  <parent link="right_index_base_link"/><child link="right_index_middle_link"/><origin xyz="0 0 -0.034" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_index_tip" type="revolute">
+  <parent link="right_index_middle_link"/><child link="right_index_tip_link"/><origin xyz="0 0 -0.034" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_middle_base" type="revolute">
+  <parent link="right_wrist_pitch_link"/><child link="right_middle_base_link"/><origin xyz="0 -0.011 -0.088" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_middle_middle" type="revolute">
+  <parent link="right_middle_base_link"/><child link="right_middle_middle_link"/><origin xyz="0 0 -0.03672" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_middle_tip" type="revolute">
+  <parent link="right_middle_middle_link"/><child link="right_middle_tip_link"/><origin xyz="0 0 -0.03672" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_ring_base" type="revolute">
+  <parent link="right_wrist_pitch_link"/><child link="right_ring_base_link"/><origin xyz="0 0.01 -0.088" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_ring_middle" type="revolute">
+  <parent link="right_ring_base_link"/><child link="right_ring_middle_link"/><origin xyz="0 0 -0.03332" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_ring_tip" type="revolute">
+  <parent link="right_ring_middle_link"/><child link="right_ring_tip_link"/><origin xyz="0 0 -0.03332" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_little_base" type="revolute">
+  <parent link="right_wrist_pitch_link"/><child link="right_little_base_link"/><origin xyz="0 0.031 -0.088" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_little_middle" type="revolute">
+  <parent link="right_little_base_link"/><child link="right_little_middle_link"/><origin xyz="0 0 -0.02754" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_little_tip" type="revolute">
+  <parent link="right_little_middle_link"/><child link="right_little_tip_link"/><origin xyz="0 0 -0.02754" rpy="0 0 0"/>
+  <axis xyz="0 -1 0"/><limit lower="0" upper="1.48" effort="2" velocity="3"/><dynamics damping="0.025" friction="0.01"/>
+</joint>
+<joint name="right_hip_yaw" type="revolute">
+  <parent link="pelvis"/><child link="right_hip_yaw_link"/><origin xyz="0 -0.103 0" rpy="0 0 0"/>
+  <axis xyz="0 0 1"/><limit lower="-0.65" upper="0.65" effort="115" velocity="2"/><dynamics damping="2" friction="0.01"/>
+</joint>
+<joint name="right_hip_roll" type="revolute">
+  <parent link="right_hip_yaw_link"/><child link="right_hip_roll_link"/><origin xyz="0 0 0" rpy="0 0 0"/>
+  <axis xyz="1 0 0"/><limit lower="-0.54" upper="0.54" effort="145" velocity="2"/><dynamics damping="2" friction="0.01"/>
+</joint>
+<joint name="right_hip_pitch" type="revolute">
+  <parent link="right_hip_roll_link"/><child link="right_hip_pitch_link"/><origin xyz="0 0 0" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="-1.52" upper="1" effort="175" velocity="2.5"/><dynamics damping="2" friction="0.01"/>
+</joint>
+<joint name="right_knee_pitch" type="revolute">
+  <parent link="right_hip_pitch_link"/><child link="right_knee_pitch_link"/><origin xyz="0 0 -0.4" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="0" upper="2.18" effort="175" velocity="2.8"/><dynamics damping="2" friction="0.01"/>
+</joint>
+<joint name="right_ankle_pitch" type="revolute">
+  <parent link="right_knee_pitch_link"/><child link="right_ankle_pitch_link"/><origin xyz="0 0 -0.4" rpy="0 0 0"/>
+  <axis xyz="0 1 0"/><limit lower="-0.9" upper="0.72" effort="105" velocity="2.2"/><dynamics damping="2" friction="0.01"/>
+</joint>
+<joint name="right_ankle_roll" type="revolute">
+  <parent link="right_ankle_pitch_link"/><child link="right_ankle_roll_link"/><origin xyz="0 0 0" rpy="0 0 0"/>
+  <axis xyz="1 0 0"/><limit lower="-0.46" upper="0.46" effort="85" velocity="2"/><dynamics damping="2" friction="0.01"/>
+</joint>
+</robot>
