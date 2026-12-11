@@ -1,20 +1,27 @@
 """Target-side cross-package contracts, including actual Xacro expansion."""
 import collections
+from contextlib import ExitStack
 import math
+import os
 import subprocess
 import xml.etree.ElementTree as ET
+from unittest.mock import Mock
 
 import pytest
 import numpy as np
+import rclpy
 import xacro
 import yaml
+from domain_coordinator import domain_id
 from geometry_msgs.msg import Pose
+from sensor_msgs.msg import JointState
 from athena_runtime.balance import BodyMass, convex_hull, edge_clearance
 from athena_runtime.common import read_config, resource
 from athena_runtime.gait import Gait
 from athena_runtime.navigation import Navigator
 from athena_runtime.odometry import PlantedFeet
 from athena_runtime.planning import wrist_for_payload
+from athena_runtime.supervisor import Supervisor
 from athena_runtime.tasks import decode
 
 
@@ -186,3 +193,75 @@ def test_dispatch_boundaries():
         decode('joint left_elbow_pitch 20',inv,{})
     with pytest.raises(ValueError):
         decode('stride 1 0 12',inv,{})
+
+
+@pytest.fixture
+def supervisor():
+    with ExitStack() as cleanup:
+        # Reserve a domain separate from the operator's lab and other test runs.
+        test_domain = cleanup.enter_context(domain_id())
+        if test_domain == int(os.environ.get('ROS_DOMAIN_ID', '0')):
+            test_domain = cleanup.enter_context(domain_id())
+        rclpy.init(args=[], domain_id=test_domain)
+        cleanup.callback(rclpy.try_shutdown)
+        node = Supervisor()
+        cleanup.callback(node.destroy_node)
+        node.outputs = {group: Mock() for group in node.inventory}
+        yield node
+
+
+@pytest.mark.parametrize('damage', ['missing', 'short_vector', 'nan', 'duplicate'])
+def test_feedback_fault_holds_last_complete_measurement(supervisor, damage):
+    names = [n for group in supervisor.inventory.values() for n in group]
+    measured = {n: (i + 1) / 1000 for i, n in enumerate(names)}
+    msg = JointState(name=names, position=list(measured.values()))
+    supervisor.joints(msg)
+    assert 'joints' in supervisor.seen
+    if damage == 'missing':
+        msg.name.pop()
+        msg.position.pop()
+    elif damage == 'short_vector':
+        msg.position.pop()
+    elif damage == 'nan':
+        msg.position[0] = math.nan
+    else:
+        msg.name.append(names[0])
+        msg.position.append(.4)
+    supervisor.joints(msg)
+    assert 'joints' not in supervisor.seen
+    supervisor.armed = True
+    supervisor.seen.update(dict.fromkeys(('imu', 'odom', 'left', 'right'), supervisor.now()))
+    supervisor.tick()
+    assert supervisor.fault
+    for group, publisher in supervisor.outputs.items():
+        publisher.publish.assert_called_once()
+        hold = publisher.publish.call_args.args[0]
+        assert list(hold.joint_names) == list(supervisor.inventory[group])
+        assert list(hold.points[0].positions) == [measured[n] for n in hold.joint_names]
+
+
+def test_tilt_gates_first_stationary_trajectory(supervisor):
+    supervisor.armed = True
+    supervisor.margin = .04
+    supervisor.begin('head', [('head', [.2, .1])])
+    t = supervisor.now()
+    supervisor.last_status = t
+    supervisor.roll = .20
+    supervisor.advance(t, .025, [True, True])
+    assert not supervisor.active
+    supervisor.outputs['head'].publish.assert_not_called()
+    supervisor.roll = 0.
+    supervisor.advance(t + .025, .025, [True, True])
+    assert supervisor.active
+    supervisor.outputs['head'].publish.assert_called_once()
+
+
+def test_single_support_cannot_start_stride(supervisor):
+    supervisor.armed = True
+    supervisor.margin = .04
+    supervisor.begin('walk', [('stride', (.035, 0., 3.2))])
+    t = supervisor.now()
+    supervisor.last_status = t
+    with pytest.raises(ValueError, match='double support'):
+        supervisor.advance(t, .025, [True, False])
+    assert not supervisor.gait.active

@@ -6,6 +6,10 @@ The default `athena_tests` suite expands Xacro, checks tree reachability and sin
 
 ## Acceptance sequence
 
+The supervisor regression cases check the hold trajectory sent to each motion controller after invalid joint feedback. They also check that excessive tilt delays a stationary command and that one supporting foot prevents a new stride.
+
+The opt-in live test observes 60 seconds of simulation time before the first motion command. It checks pelvis height and tilt against the Gazebo reference and requires fresh status, two supporting soles and a positive support margin. After the directional strides it issues a stop during single support and allows up to two more footfalls and 4.5 simulation seconds to regain standing. Over the next half-second the measured pelvis must stay within 25 mm horizontally and 0.05 rad in yaw of its stopped pose.
+
 Record package versions, Git revision, physics engine, sensor rate, real-time factor, joint trajectories and simulation time for each run. The numbers below are proposed acceptance thresholds. Start each physical run in a fresh world.
 
 | Gate | Experiment | Evidence required |

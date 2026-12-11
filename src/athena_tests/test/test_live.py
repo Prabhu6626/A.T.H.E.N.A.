@@ -26,9 +26,13 @@ def test_commissioning_sequence():
     state,pos,odom,truth = {},{},deque(maxlen=1),deque(maxlen=1)
     support_history,carrier_samples,latch_history = set(),deque(maxlen=40),deque(maxlen=40)
     delivery = {}
+    last_status_stamp = None
     def status(msg):
+        nonlocal last_status_stamp
         state.update(json.loads(msg.data))
         support_history.add(tuple(state['support']))
+        if truth:
+            last_status_stamp = seconds(truth[-1].header.stamp)
     def reference(msg):
         carrier_samples.append(msg)
         if delivery:
@@ -40,7 +44,7 @@ def test_commissioning_sequence():
     node.create_subscription(String,'/athena/status',status,10)
     node.create_subscription(JointState,'/joint_states',lambda m:pos.update(zip(m.name,m.position)),qos_profile_sensor_data)
     node.create_subscription(Odometry,'/odom',lambda m:odom.append(m.pose.pose),qos_profile_sensor_data)
-    node.create_subscription(Odometry,'/sim/reference/pelvis',lambda m:truth.append(m.pose.pose),qos_profile_sensor_data)
+    node.create_subscription(Odometry,'/sim/reference/pelvis',lambda m:truth.append(m),qos_profile_sensor_data)
     node.create_subscription(Odometry,'/sim/reference/carrier',reference,qos_profile_sensor_data)
     node.create_subscription(Bool,'/latch/engaged',lambda m:latch_history.append(m.data),5)
     latch_request = node.create_publisher(Bool,'/latch/request',2)
@@ -57,13 +61,27 @@ def test_commissioning_sequence():
         wait(result.done)
         assert result.result().accepted==expected, result.result().detail
     try:
-        wait(lambda:state.get('posture')=='standing' and len(pos)==56 and odom and truth and carrier_samples,70)
+        wait(lambda:state.get('posture')=='standing' and last_status_stamp is not None
+             and len(pos)==56 and odom and truth and carrier_samples,70)
         assert manager.wait_for_service(timeout_sec=5)
         f = manager.call_async(ListControllers.Request())
         wait(f.done)
         active = {c.name for c in f.result().controller if c.state=='active'}
         assert {'joint_state_broadcaster','legs_controller','head_controller','left_arm_controller',
                 'right_arm_controller','left_hand_controller','right_hand_controller'}<=active
+        standing_start = previous_sample = seconds(truth[-1].header.stamp)
+        def standing_for_one_minute():
+            nonlocal previous_sample
+            msg = truth[-1]
+            stamp = seconds(msg.header.stamp)
+            assert 0 <= stamp-previous_sample < .35 and stamp-last_status_stamp < .5
+            previous_sample = stamp
+            roll,pitch,_ = attitude(msg.pose.pose.orientation)
+            assert msg.pose.pose.position.z > .74 and max(abs(roll),abs(pitch)) < .14
+            assert state['posture']=='standing' and not state['fault']
+            assert all(state['support']) and state['margin']>0.
+            return stamp-standing_start >= 60.
+        wait(standing_for_one_minute,240)
         for q,j,target in [('head .32 .18','neck_yaw',.32),('arm left ready','left_elbow_pitch',-1.05),
                            ('hand right fist','right_middle_middle',1.24),
                            ('hand right open','right_middle_middle',0.)]:
@@ -72,13 +90,13 @@ def test_commissioning_sequence():
         call('arm both home')
         wait(lambda:abs(pos['left_elbow_pitch']+.10)<.09 and not state['task'])
         for v,w in ((.035,0.),(-.035,0.),(0.,.08),(0.,-.08)):
-            start = truth[-1]
+            start = truth[-1].pose.pose
             start_steps = state['steps']
             support_history.clear()
             call(f'stride {v} {w} 5')
             wait(lambda:state.get('posture')=='walking')
             wait(lambda:state.get('posture')=='standing' and not state.get('task'),35)
-            end = truth[-1]
+            end = truth[-1].pose.pose
             yaw = attitude(start.orientation)[2]
             forward = (end.position.x-start.position.x)*math.cos(yaw)+(end.position.y-start.position.y)*math.sin(yaw)
             if v:
@@ -90,6 +108,25 @@ def test_commissioning_sequence():
             assert math.hypot(end.position.x-odom[-1].position.x,end.position.y-odom[-1].position.y)<.15
             assert state['steps']>=start_steps+2
             assert {(False,True),(True,False)} <= support_history
+        call('stride .035 0 60')
+        wait(lambda:state['posture']=='walking' and sum(state['support'])==1)
+        stop_stamp = seconds(truth[-1].header.stamp)
+        stop_steps = state['steps']
+        call('stop')
+        wait(lambda:state['posture']=='standing' and not state['task'] and seconds(truth[-1].header.stamp)>stop_stamp)
+        assert all(state['support']) and not state['fault']
+        assert 1 <= state['steps']-stop_steps <= 2
+        stopped = truth[-1]
+        stopped_at = seconds(stopped.header.stamp)
+        assert stopped_at-stop_stamp < 4.5
+        def remains_still():
+            current = truth[-1].pose.pose
+            rest = stopped.pose.pose
+            assert all(state['support']) and state['posture']=='standing' and not state['fault']
+            assert math.hypot(current.position.x-rest.position.x,current.position.y-rest.position.y)<.025
+            assert abs(angle(attitude(current.orientation)[2]-attitude(rest.orientation)[2]))<.05
+            return seconds(truth[-1].header.stamp)-stopped_at >= .5
+        wait(remains_still)
         # Separate from the detector and task supervisor: request an attachment
         # in free space and observe repeated simulator acknowledgements.
         wait(lambda:latch_request.get_subscription_count()>0)
@@ -113,7 +150,8 @@ def test_commissioning_sequence():
         wait(outcome.done,1150)
         assert outcome.result().result.completed, outcome.result().result.detail
         wait(lambda:not state['held'] and not state['task'])
-        assert math.hypot(truth[-1].position.x,truth[-1].position.y-2.2)<.15
+        final_pelvis = truth[-1].pose.pose.position
+        assert math.hypot(final_pelvis.x,final_pelvis.y-2.2)<.15
         assert delivery['pickup_peak']-baseline.z>=.075 and delivery['transport']
         finished = seconds(carrier_samples[-1].header.stamp)
         wait(lambda:seconds(carrier_samples[-1].header.stamp)>finished+.55)

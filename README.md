@@ -231,6 +231,7 @@ colcon test-result --verbose
 The three graph commands inventory message types. Joint and contact echoes check feedback. The TF query checks the moving root-to-tool chain. The latch and contact topics distinguish retained geometry from palm contact. The wrist-relative pose publishes only while retained, so its echo waits for a grasp. RViz shows the support hull. Compare the two independent Gazebo reference topics to the robot's odometry and the visually reported placement. Default package tests exercise description, gait, support, payload transforms, odometry and navigation contracts on Ubuntu. Opt-in live commissioning requires a fresh lab in a separate terminal.
 
 ~~~bash
+# In a fresh running lab, check 60 s of standing, motion, stopping and carrier delivery.
 ATHENA_LIVE=1 colcon test --packages-select athena_tests --event-handlers console_direct+
 colcon test-result --verbose
 ~~~

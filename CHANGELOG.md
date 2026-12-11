@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Preserved the last complete joint measurement for emergency holds and enforced tilt and sole-contact checks before starting motion.
+- Added Ubuntu regression cases for invalid feedback and motion admission. The live acceptance sequence now measures one minute of standing and a stop during single support.
 - Reworked foot targets around the planted sole and added clearance and support-hull measurements for straight, backward and turning steps.
 - Added encoder/IMU/contact odometry, a shared odom-to-pelvis publisher, optional map-frame goals and independent commissioning references.
 - Added measured carrier contact, retention, lift and visual settling checks. Placement and planning use the measured wrist-to-carrier transform.

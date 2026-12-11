@@ -133,12 +133,15 @@ class Supervisor(Node):
             self.seen['scan'] = seconds(m.header.stamp)
 
     def joints(self,m):
-        self.positions = dict(zip(m.name,m.position))
-        if all(n in self.positions and math.isfinite(self.positions[n])
-               for joints in self.inventory.values() for n in joints):
-            self.seen['joints'] = seconds(m.header.stamp)
-        else:
+        positions = dict(zip(m.name,m.position))
+        if (len(positions) != len(m.name) or len(m.name) != len(m.position) or
+                any(not math.isfinite(positions.get(n,math.nan))
+                    for group in self.inventory.values() for n in group)):
             self.seen.pop('joints',None)
+            return
+        # A fault hold needs a complete measured target for every controller.
+        self.positions = positions
+        self.seen['joints'] = seconds(m.header.stamp)
 
     def contact(self,key,m):
         if floor_contact(m):
@@ -655,10 +658,11 @@ class Supervisor(Node):
         if self.steps:
             op,arg = self.steps[self.index]
             stationary = op not in ('nav','follow','stride')
-            if stationary and self.active and (not all(contacts) or self.margin<.008 or max(abs(self.pitch),abs(self.roll))>.17):
+            upright = max(abs(self.pitch),abs(self.roll)) <= .17
+            if stationary and self.active and (not all(contacts) or self.margin<.008 or not upright):
                 raise ValueError('standing manipulation interlock')
             if not self.active:
-                if not stationary or (all(contacts) and not self.gait.active and self.margin>.012):
+                if not stationary or (upright and all(contacts) and not self.gait.active and self.margin>.012):
                     self.start_stage(op,arg,t)
                 elif self.settled_at is None:
                     self.settled_at = t
@@ -678,8 +682,8 @@ class Supervisor(Node):
         if self.held:
             v,w = clip(v,-.021,.021),clip(w,-.05,.05)
         if (v or w) and not self.gait.active:
-            if self.margin < .012 or max(abs(self.roll),abs(self.pitch))>.16:
-                raise ValueError('insufficient standing margin for first step')
+            if not all(contacts) or self.margin < .012 or max(abs(self.roll),abs(self.pitch))>.16:
+                raise ValueError('first step requires upright double support and standing margin')
             if self.held and (not self.fresh('latch',.4) or not self.lift_proven):
                 raise ValueError('walking with a carrier requires a measured lift')
         try:

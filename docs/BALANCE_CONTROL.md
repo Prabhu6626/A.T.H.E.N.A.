@@ -8,11 +8,12 @@ RViz can show the hull from `/athena/support_polygon` alongside `/athena/com`. C
 
 | Condition | Supervisor response |
 |---|---|
-| Fresh double support and positive onset margin above 12 mm | Permit a stationary operation or the first step |
+| Fresh double support, margin above 12 mm and tilt at most 0.17 rad | Permit a stationary operation |
+| Both soles supporting, margin at least 12 mm and tilt at most 0.16 rad | Permit the first step |
 | Stationary operation with a missing sole, margin below 8 mm or tilt above 0.17 rad | Hold commanded joints and abort the operation |
 | IMU, odometry or joint feedback older than 350 ms after arming | Latch motion hold |
 | Both feet lose floor contact, stance contact disappears, the swing foot fails its unloading check, touchdown times out or tilt exceeds 0.43 rad | Latch motion hold |
 | Attached carrier state becomes stale or disengages unexpectedly | Interrupt the mission and latch |
 | Operator reset with both feet, fresh state and tilt below 0.14 rad | Resume standing control |
 
-An emergency hold sends measured positions to each joint controller. After a fall, a position hold cannot support a body already outside its support region. Restart the simulation if upright reset conditions cannot be restored. This software stop is intended for simulation. Controller-level ROS interfaces are externally accessible.
+An emergency hold sends each controller its positions from the last complete, finite joint measurement. A missing joint, duplicate name, mismatched vector length or nonfinite driven position invalidates joint feedback until a valid sample arrives. After a fall, a position hold cannot support a body already outside its support region. Restart the simulation if upright reset conditions cannot be restored. This software stop is intended for simulation. Controller-level ROS interfaces are externally accessible.

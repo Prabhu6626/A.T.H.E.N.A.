@@ -10,6 +10,7 @@
   <test_depend>rclpy</test_depend>
   <test_depend>xacro</test_depend>
   <test_depend>controller_manager_msgs</test_depend>
+  <test_depend>domain_coordinator</test_depend>
   <test_depend>python3-yaml</test_depend>
   <test_depend>athena_runtime</test_depend>
   <test_depend>geometry_msgs</test_depend>

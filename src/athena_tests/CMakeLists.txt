@@ -4,7 +4,7 @@ find_package(ament_cmake REQUIRED)
 if(BUILD_TESTING)
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(contracts test/test_contracts.py)
-  ament_add_pytest_test(live test/test_live.py TIMEOUT 1600)
+  ament_add_pytest_test(live test/test_live.py TIMEOUT 1900)
 endif()
 
 ament_package()
