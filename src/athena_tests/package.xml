@@ -5,6 +5,11 @@
   <maintainer email="maintainer@example.invalid">ATHENA maintainers</maintainer><license>LicenseRef-Unspecified</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <test_depend>ament_cmake_pytest</test_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
+  <test_depend>ament_index_cpp</test_depend>
+  <test_depend>ament_index_python</test_depend>
+  <test_depend>gz_common_vendor</test_depend>
+  <test_depend>athena_description</test_depend>
   <test_depend>athena_bringup</test_depend>
   <test_depend>athena_interfaces</test_depend>
   <test_depend>rclpy</test_depend>

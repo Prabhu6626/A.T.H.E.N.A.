@@ -6,7 +6,11 @@ The default `athena_tests` suite expands Xacro, checks tree reachability and sin
 
 ## Acceptance sequence
 
+The `gazebo_meshes` test imports each installed COLLADA file with the Harmonic mesh library and checks materials, normals and triangle indices. The RViz contract checks installed plugin manifests, the goal tool topic and the MoveIt trajectory display topic. The Ubuntu visual check covers actual rendering, toolbar interaction, live images and arm-plan playback. [Gazebo and RViz checks](SIMULATION_GUIDE.md#gazebo-and-rviz-on-ubuntu)
+
 The supervisor regression cases check the hold trajectory sent to each motion controller after invalid joint feedback. They also check that excessive tilt delays a stationary command and that one supporting foot prevents a new stride.
+
+Perception cases delay optical-frame TF across multiple camera frames and check that observations expire after 350 ms. Placement cases place the measured carrier beside, above and below the drop site, tilt it, and delay wrist TF. Only an upright carrier within the release tolerances should produce a detach request. A later latch report must confirm release before the hand opens.
 
 The opt-in live test observes 60 seconds of simulation time before the first motion command. It checks pelvis height and tilt against the Gazebo reference and requires fresh status, two supporting soles and a positive support margin. After the directional strides it issues a stop during single support and allows up to two more footfalls and 4.5 simulation seconds to regain standing. Over the next half-second the measured pelvis must stay within 25 mm horizontally and 0.05 rad in yaw of its stopped pose.
 

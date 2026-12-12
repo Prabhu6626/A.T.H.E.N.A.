@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Gazebo package resource exports and an opening camera view of the home pose. Restored the RViz toolbar and connected its goal tool and arm-trajectory display to the deployed ROS interfaces.
+- Buffered timestamped camera observations through short TF delays. Automatic placement now checks measured carrier position and tilt at the drop site before requesting release.
 - Preserved the last complete joint measurement for emergency holds and enforced tilt and sole-contact checks before starting motion.
 - Added Ubuntu regression cases for invalid feedback and motion admission. The live acceptance sequence now measures one minute of standing and a stop during single support.
 - Reworked foot targets around the planted sole and added clearance and support-hull measurements for straight, backward and turning steps.

@@ -7,12 +7,12 @@ All names are global in the single-robot lab launch. Distances are metres, angle
 | `/athena/command` | `athena_interfaces/srv/Command` | Console, keyboard or CLI → supervisor. Returns admission and detail |
 | `/athena/mission` | `athena_interfaces/action/Mission` | Task client → supervisor. Goal task, feedback stage/progress, result completed/detail |
 | `/athena/cmd_vel` | `geometry_msgs/msg/Twist` | Keyboard or external driver → timed velocity request |
-| `/athena/goal` | `geometry_msgs/msg/PoseStamped` | External planner → odom or TF-resolvable map goal |
+| `/athena/goal` | `geometry_msgs/msg/PoseStamped` | RViz goal arrow or external planner → supervisor, goal in odom or a TF-resolvable map frame |
 | `/athena/status` | `std_msgs/msg/String` | Supervisor → console, JSON posture, fault, task, stage, completion fraction, destination, latch, tilt, contact and approximate margin |
 | `/athena/path` | `nav_msgs/msg/Path` | Navigator → RViz, odom-frame grid path |
 | `/athena/com`, `/athena/target` | `geometry_msgs/msg/PointStamped` | Supervisor → RViz, mass centre in pelvis and requested wrist target in pelvis or odom |
 | `/athena/support_polygon` | `geometry_msgs/msg/PolygonStamped` | Supervisor → RViz, support hull in pelvis coordinates |
-| `/athena/carrier`, `/athena/guide`, `/athena/worktop` | `geometry_msgs/msg/PointStamped` | Detector → supervisor, stamped optical-frame observations |
+| `/athena/carrier`, `/athena/guide`, `/athena/worktop` | `geometry_msgs/msg/PointStamped` | Detector → supervisor and RViz, stamped optical-frame observations |
 | `/joint_states` | `sensor_msgs/msg/JointState` | Joint state broadcaster → supervisor, TF, planning and operator displays |
 | `/tf`, `/tf_static` | `tf2_msgs/msg/TFMessage` | Odometry, RSP and optional mapper → TF listeners |
 | `/robot_description` | `std_msgs/msg/String` | Robot State Publisher → spawner, RViz and control integration |
@@ -28,6 +28,7 @@ All names are global in the single-robot lab launch. Distances are metres, angle
 | `/latch/wrist_to_carrier`, `/latch/carrier_pose` | `geometry_msgs/msg/PoseStamped` | Retention plugin → supervisor while engaged. Frames are `right_wrist_pitch_link` and `sim_world` respectively. Raw world height verifies lift |
 | `/map` | `nav_msgs/msg/OccupancyGrid` | Optional mapper → RViz |
 | `/move_action` | `moveit_msgs/action/MoveGroup` | Supervisor → MoveIt planning |
+| `/display_planned_path` | `moveit_msgs/msg/DisplayTrajectory` | MoveIt → RViz, arm-plan preview |
 | `/<group>_controller/joint_trajectory` | `trajectory_msgs/msg/JointTrajectory` | Supervisor → controller |
 | `/<group>_controller/follow_joint_trajectory` | `control_msgs/action/FollowJointTrajectory` | Native JTC diagnostic action for controller clients |
 | `/controller_manager/list_controllers` | `controller_manager_msgs/srv/ListControllers` | Operator or tests → controller manager |

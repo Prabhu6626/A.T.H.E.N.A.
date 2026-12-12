@@ -3,6 +3,7 @@ import collections
 from contextlib import ExitStack
 import math
 import os
+from pathlib import Path
 import subprocess
 import xml.etree.ElementTree as ET
 from unittest.mock import Mock
@@ -12,9 +13,12 @@ import numpy as np
 import rclpy
 import xacro
 import yaml
+from ament_index_python.resources import get_resource
 from domain_coordinator import domain_id
-from geometry_msgs.msg import Pose
+from geometry_msgs.msg import Pose, PoseStamped, TransformStamped
+from rclpy.time import Time
 from sensor_msgs.msg import JointState
+from std_msgs.msg import Bool
 from athena_runtime.balance import BodyMass, convex_hull, edge_clearance
 from athena_runtime.common import read_config, resource
 from athena_runtime.gait import Gait
@@ -22,7 +26,48 @@ from athena_runtime.navigation import Navigator
 from athena_runtime.odometry import PlantedFeet
 from athena_runtime.planning import wrist_for_payload
 from athena_runtime.supervisor import Supervisor
-from athena_runtime.tasks import decode
+from athena_runtime.tasks import decode, ROUTES
+
+
+def test_collada_vertex_and_normal_streams():
+    ns = {'c': 'http://www.collada.org/2005/11/COLLADASchema'}
+    meshes = list(resource('athena_description', 'meshes').glob('*.dae'))
+    assert meshes
+    for path in meshes:
+        root = ET.parse(path)
+        groups = root.findall('.//c:triangles', ns)
+        assert groups, path
+        for group in groups:
+            inputs = group.findall('c:input', ns)
+            offsets = [int(item.get('offset')) for item in inputs]
+            # Harmonic's importer advances once per input semantic.
+            assert {'VERTEX', 'NORMAL'} <= {item.get('semantic') for item in inputs}, path
+            assert sorted(offsets) == list(range(len(inputs))), path
+            indices = group.findtext('c:p', namespaces=ns).split()
+            assert len(indices) == 3 * int(group.get('count')) * len(inputs), path
+
+
+def test_installed_rviz_profile_and_planned_path():
+    profile = yaml.safe_load(resource('athena_bringup', 'config/lab.rviz').read_text())
+    manager = profile['Visualization Manager']
+    # RViz clears its default toolbar before loading the tools in the saved profile.
+    tools = {item['Class']: item for item in manager['Tools']}
+    assert 'rviz_default_plugins/MoveCamera' in tools
+    assert tools['rviz_default_plugins/SetGoal']['Topic'] == '/athena/goal'
+
+    exported = set()
+    index = 'rviz_common__pluginlib__plugin'
+    for package in ('rviz_default_plugins', 'rviz_imu_plugin', 'moveit_ros_visualization'):
+        entries, prefix = get_resource(index, package)
+        for entry in entries.splitlines():
+            manifest = ET.parse(Path(prefix) / entry)
+            exported.update(cls.get('name', cls.get('type')) for cls in manifest.findall('.//class'))
+    configured = manager['Displays'] + manager['Tools'] + [manager['Views']['Current']]
+    assert {item['Class'] for item in configured} <= exported
+    plan = next(d for d in manager['Displays'] if d['Class'] == 'moveit_rviz_plugin/Trajectory')
+    ompl = yaml.safe_load(resource('athena_moveit_config', 'config/ompl.yaml').read_text())
+    assert 'default_planning_response_adapters/DisplayMotionPath' in ompl['response_adapters']
+    assert plan['Trajectory Topic'] == ompl['display_path_topic']
 
 
 def test_description_and_controllers():
@@ -265,3 +310,80 @@ def test_single_support_cannot_start_stride(supervisor):
     with pytest.raises(ValueError, match='double support'):
         supervisor.advance(t, .025, [True, False])
     assert not supervisor.gait.active
+
+
+def set_odom_tf(supervisor, child, stamp_ms, xyz, roll=0.):
+    tf = TransformStamped()
+    tf.header.frame_id = 'odom'
+    tf.child_frame_id = child
+    tf.header.stamp = Time(nanoseconds=stamp_ms * 1_000_000).to_msg()
+    tf.transform.translation.x, tf.transform.translation.y, tf.transform.translation.z = xyz
+    tf.transform.rotation.x = math.sin(roll / 2)
+    tf.transform.rotation.w = math.cos(roll / 2)
+    supervisor.tf.set_transform(tf, 'contract_test')
+
+
+def test_camera_observations_survive_tf_lag(supervisor):
+    supervisor.now = lambda: 10.125
+    for ms in (10000, 10050, 10100):
+        sample = supervisor.point((.1, .2, .3), 'camera_optical')
+        sample.header.stamp = Time(nanoseconds=ms * 1_000_000).to_msg()
+        supervisor.marker('carrier', sample)
+    set_odom_tf(supervisor, 'camera_optical', 10050, (1., 0., 0.))
+    supervisor.resolve_markers()
+    assert supervisor.seen['carrier'] == pytest.approx(10.05)
+    assert supervisor.markers['carrier'].point.x == pytest.approx(1.1)
+    set_odom_tf(supervisor, 'camera_optical', 10100, (2., 0., 0.))
+    supervisor.resolve_markers()
+    assert supervisor.seen['carrier'] == pytest.approx(10.1)
+    assert supervisor.markers['carrier'].point.x == pytest.approx(2.1)
+    supervisor.now = lambda: 11.
+    supervisor.marker('guide', sample)
+    supervisor.resolve_markers()
+    assert 'guide' not in supervisor.markers and not supervisor.pending_markers['guide']
+
+
+def test_automatic_placement_waits_for_measured_carrier_and_release_ack(supervisor):
+    for task in ('pickup', 'deliver', 'assist', 'place'):
+        drop = ROUTES[task].index(('reach', 'drop'))
+        assert ROUTES[task][drop+1:drop+3] == [('release_at_site', None), ('hand', ('right', 'open'))]
+    supervisor.now = lambda: 10.
+    supervisor.drop = supervisor.point((.355, 1.82, 1.06), 'odom')
+    supervisor.carry_expected = True
+    supervisor.latch = Mock()
+    supervisor.engaged(Bool(data=True))
+    supervisor.start_stage('release_at_site', None, 10.)
+    supervisor.now = lambda: 10.2
+    supervisor.engaged(Bool(data=True))
+    grasp = PoseStamped()
+    grasp.header.frame_id = 'right_wrist_pitch_link'
+    grasp.header.stamp = Time(nanoseconds=10_100_000_000).to_msg()
+    grasp.pose.orientation.w = 1.
+    grasp.pose.position.x = .04
+    supervisor.payload(grasp)
+    def check():
+        return supervisor.check_stage('release_at_site', None, supervisor.now())
+    assert not check()  # No wrist TF yet.
+    for stamp_ms, dx, dz, roll in [(9980, 0., 0., 0.), (10030, -.035, 0., 0.),
+                                     (10060, 0., .05, 0.), (10090, 0., -.03, 0.),
+                                     (10120, 0., 0., .3)]:
+        set_odom_tf(supervisor, grasp.header.frame_id, stamp_ms, (.315+dx, 1.82, 1.072+dz), roll)
+        assert not check()
+    supervisor.latch.publish.assert_not_called()
+    assert supervisor.carry_expected
+    set_odom_tf(supervisor, grasp.header.frame_id, 10180, (.315, 1.82, 1.072))
+    assert not check()
+    supervisor.latch.publish.assert_called_once_with(Bool(data=False))
+    assert not check()
+    supervisor.latch.publish.assert_called_once()
+    supervisor.now = lambda: 10.25
+    supervisor.engaged(Bool(data=False))
+    assert check()
+
+
+def test_operator_release_without_drop_site(supervisor):
+    assert decode('hand right release', supervisor.inventory, {})[0] == ('latch', False)
+    supervisor.latch = Mock()
+    supervisor.engaged(Bool(data=True))
+    supervisor.start_stage('latch', False, supervisor.now())
+    supervisor.latch.publish.assert_called_once_with(Bool(data=False))

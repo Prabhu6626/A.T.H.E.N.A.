@@ -52,7 +52,8 @@ class Planner:
         self.handle = None
         self.result = None
 
-    def start(self, group, payload_pose, xyz=None, targets=None, orientation=None, frame='pelvis'):
+    def start(self, group, payload_pose, xyz=None, targets=None, orientation=None, frame='pelvis',
+              orientation_tolerance=.19):
         self.cancel()
         if not self.client.server_is_ready():
             raise ValueError('move_group unavailable')
@@ -75,7 +76,8 @@ class Planner:
             con.position_constraints = [PositionConstraint(header=target.header,link_name=link,weight=1.,
                 constraint_region=BoundingVolume(primitives=target.primitives,primitive_poses=target.primitive_poses))]
             orient = OrientationConstraint(header=target.header,link_name=link,weight=1.,
-                absolute_x_axis_tolerance=.19,absolute_y_axis_tolerance=.19,absolute_z_axis_tolerance=.19)
+                absolute_x_axis_tolerance=orientation_tolerance,absolute_y_axis_tolerance=orientation_tolerance,
+                absolute_z_axis_tolerance=orientation_tolerance)
             orient.orientation = orientation or Quaternion(x=-math.sqrt(.5),w=math.sqrt(.5))
             con.orientation_constraints = [orient]
         req.goal_constraints = [con]

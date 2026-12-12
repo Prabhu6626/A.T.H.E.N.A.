@@ -1,11 +1,21 @@
 Panels:
   - {Class: rviz_common/Displays, Name: Displays}
+  - {Class: rviz_common/Views, Name: Views}
 Visualization Manager:
+  Enabled: true
   Global Options: {Fixed Frame: odom, Background Color: "33; 40; 49", Frame Rate: 30}
+  Tools:
+    - {Class: rviz_default_plugins/MoveCamera}
+    - {Class: rviz_default_plugins/Interact}
+    - {Class: rviz_default_plugins/Select}
+    - {Class: rviz_default_plugins/FocusCamera}
+    - {Class: rviz_default_plugins/Measure}
+    - {Class: rviz_default_plugins/SetGoal, Topic: /athena/goal}
   Displays:
     - Class: rviz_imu_plugin/Imu
       Name: Pelvis IMU
-      Enabled: false
+      Enabled: true
+      Axes properties: {Enable axes: true, Axes scale: 0.22}
       Topic: {Value: /imu, Reliability Policy: Best Effort}
     - {Class: rviz_default_plugins/Grid, Name: Floor, Enabled: true, Cell Size: 0.5}
     - Class: rviz_default_plugins/RobotModel
@@ -13,6 +23,8 @@ Visualization Manager:
       Enabled: true
       Description Source: Topic
       Description Topic: {Value: /robot_description, Durability Policy: Transient Local, Reliability Policy: Reliable}
+      Visual Enabled: true
+      Collision Enabled: false
     - {Class: rviz_default_plugins/TF, Name: Frames, Enabled: false}
     - Class: rviz_default_plugins/LaserScan
       Name: Lidar
@@ -20,7 +32,7 @@ Visualization Manager:
       Topic: {Value: /scan, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
     - Class: rviz_default_plugins/Image
       Name: RGB
-      Enabled: false
+      Enabled: true
       Topic: {Value: /vision/image, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
     - Class: rviz_default_plugins/Image
       Name: Depth
@@ -29,7 +41,7 @@ Visualization Manager:
     - Class: rviz_default_plugins/Map
       Name: SLAM
       Enabled: false
-      Topic: {Value: /map, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
+      Topic: {Value: /map, Reliability Policy: Reliable, History Policy: Keep Last, Depth: 1, Durability Policy: Transient Local}
     - Class: rviz_default_plugins/Path
       Name: Footstep route
       Enabled: true
@@ -37,19 +49,43 @@ Visualization Manager:
     - Class: rviz_default_plugins/PointStamped
       Name: Detected carrier
       Enabled: true
+      Radius: 0.018
+      Color: "247; 126; 35"
       Topic: {Value: /athena/carrier, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
+    - Class: rviz_default_plugins/PointStamped
+      Name: Detected guide
+      Enabled: true
+      Radius: 0.025
+      Color: "211; 77; 196"
+      Topic: {Value: /athena/guide, Reliability Policy: Best Effort}
+    - Class: rviz_default_plugins/PointStamped
+      Name: Detected worktop
+      Enabled: true
+      Radius: 0.02
+      Color: "68; 180; 127"
+      Topic: {Value: /athena/worktop, Reliability Policy: Best Effort}
     - Class: rviz_default_plugins/PointStamped
       Name: Wrist target
       Enabled: true
+      Radius: 0.018
+      Color: "78; 158; 245"
       Topic: {Value: /athena/target, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
     - Class: rviz_default_plugins/PointStamped
       Name: Centre of mass
       Enabled: true
+      Radius: 0.025
+      Color: "241; 199; 63"
       Topic: {Value: /athena/com, Reliability Policy: Best Effort, History Policy: Keep Last, Depth: 5, Durability Policy: Volatile}
     - Class: rviz_default_plugins/Polygon
       Name: Supporting soles
       Enabled: true
       Color: "72; 209; 220"
       Topic: {Value: /athena/support_polygon, Reliability Policy: Reliable}
+    - Class: moveit_rviz_plugin/Trajectory
+      Name: Planned arm trajectory
+      Enabled: false
+      Robot Description: robot_description
+      Trajectory Topic: /display_planned_path
+      Robot Alpha: 0.4
   Views:
-    Current: {Class: rviz_default_plugins/Orbit, Distance: 3.4, Pitch: 0.24, Yaw: 0.78, Focal Point: {X: -0.5, Y: 0, Z: 0.85}}
+    Current: {Class: rviz_default_plugins/Orbit, Target Frame: pelvis, Distance: 3.4, Pitch: 0.19, Yaw: -0.76, Focal Point: {X: 0, Y: 0, Z: 0}}

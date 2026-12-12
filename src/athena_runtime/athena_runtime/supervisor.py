@@ -27,6 +27,9 @@ from .planning import Planner, wrist_for_payload
 from .tasks import decode, ROUTES
 
 
+RELEASE_GAP = .012  # metres above the carrier's surveyed resting centre
+
+
 class Supervisor(Node):
     def __init__(self):
         super().__init__('athena_supervisor')
@@ -59,7 +62,7 @@ class Supervisor(Node):
         self.lift_proven = False
         self.release_time = None
         self.carry_expected = False
-        self.pending_markers = {}
+        self.pending_markers = {key: {} for key in ('carrier','guide','worktop')}
         self.armed = False
         self.shutdown_pending = False
         self.fault = ''
@@ -92,7 +95,7 @@ class Supervisor(Node):
         for side in ('left','right'):
             self.create_subscription(Contacts,'/contacts/'+side+'_sole',
                 lambda m,k=side:self.contact(k,m),SENSOR)
-        for name in ('carrier','guide','worktop'):
+        for name in self.pending_markers:
             self.create_subscription(PointStamped,'/athena/'+name,
                 lambda m,k=name:self.marker(k,m),5)
         self.create_subscription(Twist,'/athena/cmd_vel',self.twist,2)
@@ -148,16 +151,23 @@ class Supervisor(Node):
             self.seen[key] = seconds(m.header.stamp)
 
     def marker(self,key,m):
-        self.pending_markers[key] = m
+        stamp = seconds(m.header.stamp)
+        if stamp <= self.seen.get(key,0.) or not all(map(math.isfinite,(m.point.x,m.point.y,m.point.z))):
+            return
+        pending = self.pending_markers[key]
+        pending[stamp] = m
+        if len(pending)>8:  # 350 ms of observations from the 20 Hz camera
+            del pending[min(pending)]
 
     def resolve_markers(self):
-        # The image can arrive one TF publication before its stamped transform.
-        for key,m in list(self.pending_markers.items()):
-            if self.now()-seconds(m.header.stamp)>.35:
-                del self.pending_markers[key]
-                continue
-            if self.transform_marker(key,m):
-                del self.pending_markers[key]
+        now = self.now()
+        for key,pending in self.pending_markers.items():
+            for stamp in sorted(pending,reverse=True):
+                age = now-stamp
+                if abs(age)>.35 or stamp<=self.seen.get(key,0.):
+                    del pending[stamp]
+                elif age>=0 and self.transform_marker(key,pending[stamp]):
+                    del pending[stamp]
 
     def transform_marker(self,key,m):
         try:
@@ -412,30 +422,60 @@ class Supervisor(Node):
                     grasp = self.grasp_pose
                 else:
                     desired = Pose(position=deepcopy(self.drop.point),orientation=Quaternion(w=1.))
-                    desired.position.z += {'above_drop':.14,'drop':.012,'retreat':.12}[arg]
+                    desired.position.z += {'above_drop':.14,'drop':RELEASE_GAP,'retreat':.12}[arg]
                     if arg=='retreat':
                         desired.position.x -= .105
                     grasp = self.drop_grasp
                 wrist = wrist_for_payload(desired,grasp)
                 p = wrist.position
-                self.plan('right_arm',xyz=(p.x,p.y,p.z),orientation=wrist.orientation,frame='odom')
+                self.plan('right_arm',xyz=(p.x,p.y,p.z),orientation=wrist.orientation,frame='odom',
+                          orientation_tolerance=.06 if arg=='drop' else .19)
         elif op=='latch':
-            if not self.fresh('latch',.5):
-                raise ValueError('latch telemetry unavailable')
-            if arg:
-                if not (self.carrier_contact and self.fresh('palm_contact',.2)):
-                    raise ValueError('target contact lost before latching')
-            else:
-                self.carry_expected = False
-                self.release_time = t
-            self.latch.publish(Bool(data=arg))
-            self.deadline = t+1.2
+            self.request_latch(arg,t)
+        elif op=='release_at_site':
+            self.release_time = None
+            self.deadline = t+2.
         elif op=='verify_lift':
             self.deadline = t+1.
         elif op=='verify':
             self.placement_start = self.placement_anchor = None
             self.placement_last = -1.
         self.active = True
+
+    def request_latch(self,engage,t):
+        if not self.fresh('latch',.5):
+            raise ValueError('latch telemetry unavailable')
+        if engage and not (self.carrier_contact and self.fresh('palm_contact',.2)):
+            raise ValueError('target contact lost before latching')
+        if not engage:
+            self.carry_expected = False
+            self.release_time = t
+        self.latch.publish(Bool(data=engage))
+        self.deadline = t+1.2
+
+    def at_release_pose(self,t):
+        if not self.held or not all(self.fresh(key,.25) and self.seen[key]>=self.stage_started
+                                    for key in ('grasp_pose','latch')):
+            return False
+        # The grasp is rigid. Compose it with the latest available wrist TF
+        # and check both measurement times before using the resulting pose.
+        measured = PoseStamped(pose=self.grasp_pose)
+        measured.header.frame_id = 'right_wrist_pitch_link'
+        try:
+            carrier = self.tf.transform(measured,'odom')
+        except TransformException:
+            return False
+        stamp = seconds(carrier.header.stamp)
+        if stamp < self.stage_started or not 0 <= t - stamp < .25:
+            return False
+        p,q = carrier.pose.position,carrier.pose.orientation
+        if not .999 < math.hypot(q.x,q.y,q.z,q.w) < 1.001:
+            return False
+        site = self.drop.point
+        horizontal_error = math.hypot(p.x - site.x, p.y - site.y)
+        vertical_alignment = 1. - 2. * (q.x*q.x + q.y*q.y)
+        return (horizontal_error <= .015 and 0 <= p.z - site.z <= 2 * RELEASE_GAP
+                and vertical_alignment >= math.cos(.15))
 
     def plan_touch(self):
         offset = next(self.touch_offsets,None)
@@ -526,8 +566,15 @@ class Supervisor(Node):
                       for digit in ('thumb','index','middle','ring','little')]
             return (t>=self.busy_until and self.carrier_contact and self.fresh('palm_contact',.15)
                     and flexed[0]>.12 and sum(a>.18 for a in flexed[1:])>=2)
-        if op=='latch':
-            if self.seen.get('latch',-1.)<=self.stage_started or not self.fresh('latch',.25) or self.held!=arg:
+        if op=='release_at_site':
+            if self.release_time is None:
+                if self.at_release_pose(t):
+                    self.request_latch(False,t)
+                return False
+            arg = False
+        if op in ('latch','release_at_site'):
+            requested_at = self.stage_started if arg else self.release_time
+            if self.seen.get('latch',-1.)<=requested_at or not self.fresh('latch',.25) or self.held!=arg:
                 return False
             if arg:
                 if not all(self.fresh(k,.25) and self.seen[k]>=self.stage_started

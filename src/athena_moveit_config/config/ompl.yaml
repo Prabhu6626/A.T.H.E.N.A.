@@ -8,6 +8,8 @@ request_adapters:
 response_adapters:
   - default_planning_response_adapters/AddTimeOptimalParameterization
   - default_planning_response_adapters/ValidateSolution
+  - default_planning_response_adapters/DisplayMotionPath
+display_path_topic: /display_planned_path
 planner_configs:
   RRTConnect:
     type: geometric::RRTConnect

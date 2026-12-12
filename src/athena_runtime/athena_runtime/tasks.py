@@ -7,7 +7,7 @@ from .common import fingers
 PICK = [('head',[-.53,1.05]),('hand',('right','open')),('observe',None),
         ('reach','approach'),('touch',None),('close_carrier',None),
         ('latch',True),('reach','lift'),('verify_lift',None),('carry',None)]
-PLACE = [('reach','above_drop'),('reach','drop'),('latch',False),
+PLACE = [('reach','above_drop'),('reach','drop'),('release_at_site',None),
          ('hand',('right','open')),('reach','retreat'),('rest','right'),
          ('head',[-.53,1.05]),('verify',None)]
 ROUTES = {

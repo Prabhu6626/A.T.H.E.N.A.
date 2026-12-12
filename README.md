@@ -118,7 +118,7 @@ ros2 control list_controllers
 ros2 topic echo /athena/status
 ~~~
 
-Wait for seven active controllers, `posture=standing`, fresh joint data and two supporting soles. The dashboard displays the RGB feed, measured joint angles, IMU tilt, attachment state, destination and mission progress. Enable the optional IMU, camera, depth and map displays in RViz. Joint states animate the robot through TF.
+Wait for seven active controllers, `posture=standing`, fresh joint data and two supporting soles. RViz opens with the robot, lidar, RGB camera and pelvis IMU enabled. Use the goal arrow to send a navigation target. Enable Depth, Frames, SLAM or Planned arm trajectory in Displays when needed. The dashboard shows measured joints, attachment state and mission progress. [Gazebo and RViz setup](docs/SIMULATION_GUIDE.md#gazebo-and-rviz-on-ubuntu)
 
 ## Operator commands
 
